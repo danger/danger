@@ -67,6 +67,44 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
     end
   end
 
+  describe "#client" do
+    it "raises without a token when tokenless auth is not supported" do
+      github = Danger::RequestSources::GitHub.new(stub_ci, {})
+
+      expect { github.client }.to raise_error(RuntimeError, /No API token given/)
+    end
+
+    context "with support_tokenless_auth" do
+      it "creates an Octokit client without a token" do
+        github = Danger::RequestSources::GitHub.new(stub_ci, {})
+        github.support_tokenless_auth = true
+
+        client = github.client
+
+        expect(client).to be_a(Octokit::Client)
+        expect(client.access_token).to be_nil
+        expect(client.bearer_token).to be_nil
+        expect(client.auto_paginate).to be(true)
+        expect(client.api_endpoint).to eq("https://api.github.com/")
+      end
+
+      it "uses the configured GitHub API host" do
+        api_endpoint = "https://git.club-mateusa.com/api/v3/"
+        github = Danger::RequestSources::GitHub.new(stub_ci, { "DANGER_GITHUB_API_BASE_URL" => api_endpoint })
+        github.support_tokenless_auth = true
+
+        expect(github.client.api_endpoint).to eq(api_endpoint)
+      end
+
+      it "prefers an access token when one is given" do
+        github = Danger::RequestSources::GitHub.new(stub_ci, { "DANGER_GITHUB_API_TOKEN" => "hi" })
+        github.support_tokenless_auth = true
+
+        expect(github.client.access_token).to eq("hi")
+      end
+    end
+  end
+
   describe "ssl verification" do
     it "sets ssl verification environment variable to false" do
       gh_env = { "DANGER_GITHUB_API_TOKEN" => "hi", "DANGER_GITHUB_HOST" => "git.club-mateusa.com", "DANGER_OCTOKIT_VERIFY_SSL" => "false" }
