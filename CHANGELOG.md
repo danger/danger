@@ -11,6 +11,7 @@
 ## master
 
 <!-- Your comment below here -->
+* Restore `ENV` after each spec and fail specs that call `exit`, so leaked command environment no longer ends the suite early with a passing status - [@dblock](https://github.com/dblock) [#1570](https://github.com/danger/danger/pull/1570)
 * Use the remote's default branch (`origin/HEAD`, falling back to `origin/master` or `origin/main`) as the base of the local diff, so `danger dry_run` and `danger staging` work in repositories that use `main`, `trunk`, or custom default branches - [@lyn1dev](https://github.com/lyn1dev) [#929](https://github.com/danger/danger/issues/929)
 * Set the GitHub commit status on the commit that CI built, not on the newest pull request commit (GitHub Actions and Buildkite) - [@JuanitoFatas](https://github.com/JuanitoFatas) [#1543](https://github.com/danger/danger/issues/1543)
 * Support `danger pr --fail-on-errors=true` for non-posting CI execution with full pull request context - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)

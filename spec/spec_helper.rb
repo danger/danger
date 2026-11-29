@@ -31,6 +31,20 @@ RSpec.configure do |config|
   config.order = :random
   Kernel.srand config.seed
 
+  # Commands such as `danger pr` set `ENV` in their initializers, which would otherwise leak into
+  # later examples. An unexpected `exit` would also end the run early with a passing status, so
+  # it is reported as a failure of the example that called it.
+  config.around do |example|
+    env = ENV.to_h
+    begin
+      example.run
+    rescue SystemExit => e
+      raise "Unexpected exit(#{e.status}) from #{example.location}."
+    ensure
+      ENV.replace(env)
+    end
+  end
+
   # Custom
   config.include Danger::Support::GitLabHelper, host: :gitlab
   config.include Danger::Support::GitHubHelper, host: :github
