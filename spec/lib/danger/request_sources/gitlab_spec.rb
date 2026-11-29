@@ -150,6 +150,36 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
       expect(subject.mr_json).to be_truthy
     end
 
+    describe "#mr_commits" do
+      it "returns the merge request commits" do
+        commits_stub = stub_merge_request_commits(
+          "merge_request_1_commits_response",
+          "k0nserv%2Fdanger-test",
+          1
+        )
+
+        expect(subject.mr_commits.map(&:id)).to eq(["4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7"])
+        expect(subject.mr_commits.first.author_email).to eq("john@example.com")
+        expect(commits_stub).to have_been_made.once
+      end
+
+      it "returns commits from every page" do
+        url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/commits"
+        next_url = "#{url}?page=2"
+        json_headers = { "Content-Type" => "application/json" }
+        WebMock.stub_request(:get, url).to_return(
+          body: [{ id: "first" }].to_json,
+          headers: json_headers.merge("Link" => "<#{next_url}>; rel=\"next\"")
+        )
+        WebMock.stub_request(:get, next_url).to_return(
+          body: [{ id: "second" }].to_json,
+          headers: json_headers
+        )
+
+        expect(subject.mr_commits.map(&:id)).to eq(%w(first second))
+      end
+    end
+
     it "sets its ignored_violations_from_pr" do
       subject.fetch_details
 
