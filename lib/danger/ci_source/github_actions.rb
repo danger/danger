@@ -5,8 +5,15 @@ require "danger/request_sources/github/github"
 module Danger
   # ### CI Setup
   #
+  # For pull requests from forks, use separate rule-execution and comment workflows.
+  # The community-maintained [danger-pr-comment](https://github.com/danger/danger-pr-comment)
+  # integration uses GitHub's automatic token without a personal access token or bot account.
+  # See the [setup guide](https://danger.systems/guides/getting_started.html#github-actions-without-a-personal-access-token)
+  # and [dblock/ruby-enum](https://github.com/dblock/ruby-enum) for a working example.
+  #
   # You can use `danger/danger` Action in your `.github/workflows/xxx.yml`.
   # And so, you can use GITHUB_TOKEN secret as `DANGER_GITHUB_API_TOKEN` environment variable.
+  # Direct comment posting needs `pull-requests: write`; fork PR tokens normally lack this permission.
   #
   #  ```yml
   #  ...
@@ -36,6 +43,7 @@ module Danger
       pull_request_event = JSON.parse(File.read(env["GITHUB_EVENT_PATH"]))
       self.pull_request_id = pull_request_event["number"]
       self.repo_url = pull_request_event["repository"]["clone_url"]
+      self.commit_sha = pull_request_event.dig("pull_request", "head", "sha")
 
       # if environment variable DANGER_GITHUB_API_TOKEN is not set, use env GITHUB_TOKEN
       if (env.key? "GITHUB_ACTION") && (!env.key? "DANGER_GITHUB_API_TOKEN")

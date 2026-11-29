@@ -66,7 +66,7 @@ name.include? "Thero"         # true
 name[0..3]                    # orta
 ```
 
-There are multiple ways to make a string, I recommend using double quotes `"` like above. If you want to do string interpolation with it, you can use `#{}` and run code inside the brackets. `"5 = ${ 2+3 }"`.
+There are multiple ways to make a string, I recommend using double quotes `"` like above. If you want to do string interpolation with it, you can use `#{}` and run code inside the brackets. `"5 = #{ 2+3 }"`.
 
 That should be enough to play around with your code review data.
 
@@ -89,7 +89,7 @@ end
 
 Finally, the simplest "closure", that only works if you want to call a function on the object in your collection is this interesting pattern: `lowercase_path = paths.map(&:downcase)` - where `downcase` is a function on the strings in the array.
 
-`Note:` In Danger, for lists of files (e.g.`git.modified_files`) we use a class called a `FileList` which is an array subclass. [This adds one extra method](https://github.com/danger/danger/blob/master/spec/lib/danger/core_ext/file_list_spec.rb): `include?`. This lets you use [path globbing](http://wiki.bash-hackers.org/syntax/expansion/globs) to determine if a string is in the list:
+`Note:` In Danger, for lists of files (e.g.`git.modified_files`) we use a class called a `FileList` which is an array subclass. [This adds one extra method](https://github.com/danger/danger/blob/master/spec/lib/danger/core_ext/file_list_spec.rb): `include?`. This lets you use [path globbing](https://flokoe.github.io/bash-hackers-wiki/syntax/expansion/globs/) to determine if a string is in the list:
 
 ```ruby
 paths = ["path1/file_name.txt", "path1/file_name1.txt", "path2/subfolder/example.json"]
@@ -102,7 +102,7 @@ filelist.include? "path1/*.json"          # false
 
 ### Files
 
-You can read a file with `File.read("path/to/file")` this returns a string, or nil. Paths within Danger are represented as strings.
+You can read a file with `File.read("path/to/file")`. This returns a string, or raises an exception if the file cannot be read. Paths within Danger are represented as strings.
 
 
 ### Terminal commands
