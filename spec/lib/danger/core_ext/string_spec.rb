@@ -34,4 +34,18 @@ RSpec.describe String do
       expect("123".danger_truncate(5)).to eq("123")
     end
   end
+
+  describe "#danger_truthy?" do
+    ["true", "TRUE", "True", "1", "yes", "Yes", "y", "Y", " true "].each do |value|
+      it "is true for #{value.inspect}" do
+        expect(value.danger_truthy?).to be(true)
+      end
+    end
+
+    ["", "false", "0", "no", "n", "truthy", "10", "on"].each do |value|
+      it "is false for #{value.inspect}" do
+        expect(value.danger_truthy?).to be(false)
+      end
+    end
+  end
 end
