@@ -58,6 +58,14 @@ RSpec.describe Danger::LocalOnlyGitRepo do
       end
     end
 
+    it "uses origin/HEAD when set to a custom default branch" do
+      run_in_repo("trunk") do
+        `git remote set-head origin trunk`
+
+        expect(source(valid_env).base_commit).to eq("origin/trunk")
+      end
+    end
+
     it "falls back to origin/main when origin/master does not exist" do
       run_in_repo("main") do
         expect(source(valid_env).base_commit).to eq("origin/main")
