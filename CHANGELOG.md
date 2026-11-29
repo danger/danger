@@ -11,6 +11,8 @@
 ## master
 
 <!-- Your comment below here -->
+* Allow faraday-http-cache 3.x - [@JuanitoFatas](https://github.com/JuanitoFatas) [#1553](https://github.com/danger/danger/issues/1553)
+* Fix Bitbucket Server project and repo detection for HTTP(S) clone URLs such as `/scm/PROJECT/repo.git`, including ones with a context path - [@Lay-quq](https://github.com/Lay-quq) [#1327](https://github.com/danger/danger/issues/1327)
 * Set the GitHub commit status on the commit that CI built, not on the newest pull request commit (GitHub Actions and Buildkite) - [@JuanitoFatas](https://github.com/JuanitoFatas) [#1543](https://github.com/danger/danger/issues/1543)
 * Support `danger pr --fail-on-errors=true` for non-posting CI execution with full pull request context - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
 * Run Danger's own GitHub Actions checks and use danger-pr-comment 0.3.0's centralized PR matching and automatic-token comment posting instead of a personal access token - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
