@@ -69,6 +69,33 @@ RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
     end
   end
 
+  describe "#mr_commits" do
+    before do
+      stub_merge_request_commits(
+        "merge_request_1_commits_response",
+        "k0nserv\%2Fdanger-test",
+        1
+      )
+    end
+
+    it "returns the merge request commits" do
+      with_git_repo(origin: "git@gitlab.com:k0nserv/danger-test.git") do
+        expect(plugin.mr_commits.size).to eq(1)
+        expect(plugin.mr_commits[0].to_h).to match(hash_including(
+                                                     "id" => "4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7",
+                                                     "short_id" => "4ec55c9f",
+                                                     "title" => "Update engineering productivity handbook references",
+                                                     "message" => "Update engineering productivity handbook references\n",
+                                                     "author_name" => "John Doe",
+                                                     "author_email" => "john@example.com",
+                                                     "committer_name" => "Jane Doe",
+                                                     "committer_email" => "jane@example.com",
+                                                     "web_url" => "https://gitlab.com/k0nserv/danger-test/-/commit/4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7"
+                                                   ))
+      end
+    end
+  end
+
   describe "#mr_json" do
     it "is set" do
       with_git_repo(origin: "git@gitlab.com:k0nserv/danger-test.git") do
