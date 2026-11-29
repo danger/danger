@@ -728,6 +728,64 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.update_pull_request!(warnings: [], errors: [], messages: [v])
       end
 
+      describe "stale non-sticky inline comments" do
+        let(:head_sha) { "561827e46167077b5e53515b4b7349b8ae04610b" }
+        let(:stale_violation) { Danger::Violation.new("Stale thing", false, "CHANGELOG.md", 4) }
+        let(:stale_comment) do
+          {
+            "id" => 1001,
+            "body" => @g.generate_inline_comment_body("warning", stale_violation, danger_id: "danger", template: "github"),
+            "path" => "CHANGELOG.md",
+            "position" => 4,
+            "commit_id" => head_sha
+          }
+        end
+
+        before do
+          allow(@g.client).to receive(:delete_comment).and_return({})
+        end
+
+        it "deletes a stale comment without replies" do
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([stale_comment])
+
+          expect(@g.client).to receive(:delete_pull_request_comment).with("artsy/eigen", 1001)
+
+          @g.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "keeps a stale comment that has a reply" do
+          reply = {
+            "id" => 1002,
+            "body" => "I disagree.",
+            "path" => "CHANGELOG.md",
+            "position" => 4,
+            "commit_id" => head_sha,
+            "in_reply_to_id" => 1001
+          }
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([stale_comment, reply])
+
+          expect(@g.client).not_to receive(:delete_pull_request_comment)
+
+          @g.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "deletes a stale comment when a comment on the same line is not a reply to it" do
+          unrelated = {
+            "id" => 1003,
+            "body" => "Unrelated review comment.",
+            "path" => "CHANGELOG.md",
+            "position" => 4,
+            "commit_id" => head_sha
+          }
+          reply_to_unrelated = unrelated.merge("id" => 1004, "body" => "Reply to the unrelated comment.", "in_reply_to_id" => 1003)
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([stale_comment, unrelated, reply_to_unrelated])
+
+          expect(@g.client).to receive(:delete_pull_request_comment).once.with("artsy/eigen", 1001)
+
+          @g.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+      end
+
       it "keeps initial messages order" do
         allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
         allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return([])

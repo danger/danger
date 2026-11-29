@@ -307,13 +307,10 @@ module Danger
             body = generate_inline_comment_body("white_check_mark", violation, danger_id: danger_id, resolved: true, template: "github")
             client.update_pull_request_comment(ci_source.repo_slug, comment["id"], body)
           else
-            # We remove non-sticky violations that have no replies
-            # Since there's no direct concept of a reply in GH, we simply consider
-            # the existence of non-danger comments in that line as replies
+            # We remove non-sticky violations that have no replies,
+            # which GitHub links to the comment they reply to via `in_reply_to_id`
             replies = non_danger_comments.select do |potential|
-              potential["path"] == comment["path"] &&
-                potential["position"] == comment["position"] &&
-                potential["commit_id"] == comment["commit_id"]
+              potential["in_reply_to_id"] == comment["id"]
             end
 
             client.delete_pull_request_comment(ci_source.repo_slug, comment["id"]) if replies.empty?
