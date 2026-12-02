@@ -152,9 +152,28 @@ RSpec.describe Danger::LocalGitRepo do
           expect { source(valid_env) }.to \
             raise_error(
               RuntimeError,
-              /danger cannot find your git remote, please set a remote. And the repository must host on GitHub.com or GitHub Enterprise./
+              /please set a remote on GitHub\. For GitHub Enterprise, set DANGER_GITHUB_HOST/
             )
         end
+      end
+
+      it "tells a GitLab remote to pass the merge request URL" do
+        run_in_repo do
+          `git remote set-url origin git@gitlab.com:tyrell/danger.git`
+
+          expect { source(valid_env) }.to \
+            raise_error(RuntimeError, /For GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps, pass the pull request URL to `danger pr`, or the merge request URL to `danger mr`/)
+        end
+      end
+
+      it "reports an unparsable pull request URL instead of asking for one" do
+        expect { source(valid_env.merge("LOCAL_GIT_PR_URL" => "https://example.com/nothing")) }.to \
+          raise_error(RuntimeError, %r{cannot find a repository and pull request number in `https://example\.com/nothing`})
+      end
+
+      it "uses the merge request URL when the pull request URL is empty" do
+        expect { source(valid_env.merge("LOCAL_GIT_PR_URL" => "", "LOCAL_GIT_MR_URL" => "https://example.com/nothing")) }.to \
+          raise_error(RuntimeError, %r{cannot find a repository and pull request number in `https://example\.com/nothing`})
       end
 
       context "enterprise github repos" do
@@ -175,7 +194,7 @@ RSpec.describe Danger::LocalGitRepo do
             expect { source(valid_env.merge!("DANGER_GITHUB_HOST" => "git.robot.com")) }.to \
               raise_error(
                 RuntimeError,
-                /danger cannot find your git remote, please set a remote. And the repository must host on GitHub.com or GitHub Enterprise./
+                /please set a remote on GitHub\. For GitHub Enterprise, set DANGER_GITHUB_HOST/
               )
           end
         end
