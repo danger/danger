@@ -237,6 +237,28 @@ RSpec.describe Danger::Dangerfile, host: :github do
         expect(data_hash["pr_json"]).to eq("[Skipped JSON]")
         expect(data_hash["mr_json"]).to eq("[Skipped JSON]")
         expect(data_hash["pr_diff"]).to eq("[Skipped Diff]")
+        expect(data_hash["diff"]).to eq("[Skipped Diff]")
+      end
+
+      it "does not call the methods of other plugins" do
+        class DangerSideEffectPlugin < Danger::Plugin
+          def lint
+            raise "lint was called"
+          end
+        end
+        @dm.refresh_plugins
+
+        data = @dm.method_values_for_plugin_hashes(@dm.external_dsl_attributes).to_h
+
+        expect(data["lint"]).to eq("[Not Called]")
+      end
+
+      it "shows the error class when a method raises" do
+        allow(@dm.env.scm).to receive(:tags).and_raise(ArgumentError)
+
+        data = @dm.method_values_for_plugin_hashes(@dm.external_dsl_attributes).to_h
+
+        expect(data["tags"]).to eq("[ArgumentError]")
       end
     end
   end

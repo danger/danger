@@ -126,27 +126,32 @@ module Danger
         methods = plugin_hash[:methods].select { |name| plugin.method(name).parameters.empty? }
 
         methods.map do |method|
-          case method
-          when :api
-            value = "Octokit::Client"
-
-          when :pr_json, :mr_json
-            value = "[Skipped JSON]"
-
-          when :pr_diff, :mr_diff
-            value = "[Skipped Diff]"
-
-          else
-            value = plugin.send(method)
-            value = wrap_text(value.encode("utf-8")) if value.kind_of?(String)
-            # So that we either have one value per row
-            # or we have [] for an empty array
-            value = value.join("\n") if value.kind_of?(Array) && value.count > 0
-          end
-
-          [method.to_s, value]
+          [method.to_s, method_value_for_plugin(plugin, method)]
         end
       end
+    end
+
+    def method_value_for_plugin(plugin, method)
+      # Methods of other plugins can have side effects, such as running a linter or posting a comment.
+      return "[Not Called]" unless self.class.essential_plugin_classes.include?(plugin.class)
+
+      case method
+      when :api
+        "Octokit::Client"
+      when :pr_json, :mr_json
+        "[Skipped JSON]"
+      when :pr_diff, :mr_diff, :diff
+        "[Skipped Diff]"
+      else
+        value = plugin.send(method)
+        value = wrap_text(value.encode("utf-8")) if value.kind_of?(String)
+        # So that we either have one value per row
+        # or we have [] for an empty array
+        value = value.join("\n") if value.kind_of?(Array) && value.count > 0
+        value
+      end
+    rescue StandardError => e
+      "[#{e.class}]"
     end
 
     # Iterates through the DSL's attributes, and table's the output
