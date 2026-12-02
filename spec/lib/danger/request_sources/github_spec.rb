@@ -842,7 +842,9 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.setup_danger_branches
       end
 
-      it "fetches when the branches are not in the local store" do
+      it "fetches when the branches are not in the local store of a shallow clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("true")
+
         # not in history
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
@@ -863,6 +865,22 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
           and_return("")
+
+        expect do
+          @g.fetch_details
+          @g.setup_danger_branches
+        end.to raise_error(RuntimeError, /Commit (\w+|\b[0-9a-f]{5,40}\b) doesn't exist/)
+      end
+
+      it "fetches without --depth when the branches are not in the local store of a full clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("false")
+        allow(@g.scm).to receive(:exec).
+          with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
+          and_return("")
+
+        expect(@g.scm).to receive(:exec).with("fetch --prune origin +refs/heads/master:refs/remotes/origin/master").once
+        expect(@g.scm).to receive(:exec).with("fetch").once
+        expect(@g.scm).not_to receive(:exec).with(/--depth/)
 
         expect do
           @g.fetch_details
