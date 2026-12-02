@@ -207,10 +207,11 @@ module Danger
         contents.encode!("UTF-8")
       end
 
-      sanitised_contents = contents.tr("“”‘’‛", %(""'''))
+      sanitised_contents = sanitise_smart_quotes(contents)
       if sanitised_contents != contents
+        changed_lines = contents.lines.zip(sanitised_contents.lines).each_with_index.reject { |(line, sanitised_line), _| line == sanitised_line }.map { |_, index| index + 1 }
         contents = sanitised_contents
-        ui.puts "Your #{path.basename} has had smart quotes sanitised. " \
+        ui.puts "Your #{path.basename} has had smart quotes sanitised on #{changed_lines.one? ? 'line' : 'lines'} #{changed_lines.join(', ')}. " \
           "To avoid issues in the future, you should not use " \
           "TextEdit for editing it. If you are not using TextEdit, " \
           "you should turn off smart quotes in your editor of choice.".red
@@ -329,6 +330,20 @@ module Danger
     end
 
     private
+
+    # Replaces smart quotes used as Ruby quotes, keeping the ones inside strings and comments.
+    def sanitise_smart_quotes(contents)
+      require "ripper"
+      tokens = Ripper.lex(contents)
+      # Fall back to replacing everywhere if the tokens do not add up to the source.
+      return contents.tr("“”‘’‛", %(""''')) unless tokens.map { |token| token[2] }.join == contents
+
+      sanitised = tokens.map do |_position, type, token, _state|
+        %i(on_tstring_content on_comment on_embdoc).include?(type) ? token : token.tr("“”‘’‛", %(""'''))
+      end.join
+      # Keeping smart quotes as string content can leave the file unparseable (e.g. `“Don't”`), so fall back to replacing everywhere.
+      Ripper.sexp(sanitised).nil? ? contents.tr("“”‘’‛", %(""''')) : sanitised
+    end
 
     def eval_file(contents, path)
       eval(contents, nil, path.to_s) # rubocop:disable Security/Eval
