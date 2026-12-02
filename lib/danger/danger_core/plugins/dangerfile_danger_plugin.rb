@@ -73,7 +73,8 @@ module Danger
     # Import a Dangerfile.
     #
     # @param    [Hash] opts
-    # @option opts [String] :github GitHub repo
+    # @option opts [String] :github GitHub repo. When Danger runs on a host other than GitHub,
+    #   the file is downloaded anonymously from raw.githubusercontent.com, so the repo must be public.
     # @option opts [String] :gitlab GitLab repo
     # @option opts [String] :gem Gem name
     # @option opts [String] :ref The name of branch, tag or commit
@@ -172,7 +173,13 @@ module Danger
       raise "`import_dangerfile_from_github` requires a string" unless slug.kind_of?(String)
 
       org, repo = slug.split("/")
-      download_url = env.request_source.file_url(organisation: org, repository: repo, branch: branch, path: path || "Dangerfile")
+      path ||= "Dangerfile"
+      download_url = if env.request_source.kind_of?(RequestSources::GitHub)
+                       env.request_source.file_url(organisation: org, repository: repo, branch: branch, path: path)
+                     else
+                       # Other request sources build URLs for their own host, so download from GitHub directly.
+                       "https://raw.githubusercontent.com/#{org}/#{repo}/#{branch || 'HEAD'}/#{path}"
+                     end
       local_path = download(download_url)
       @dangerfile.parse(Pathname.new(local_path))
     end
@@ -228,6 +235,11 @@ module Danger
         b.adapter :net_http
       end
       content = @http_client.get(path_or_url)
+      unless content.success?
+        # The query string can carry a private token, so leave it out of the message.
+        location = URI.parse(path_or_url).tap { |uri| uri.query = nil }
+        raise "Could not download #{location}: HTTP #{content.status}"
+      end
 
       path = File.join(Dir.mktmpdir, "temporary_danger.rb")
       File.write(path, content.body)
