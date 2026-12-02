@@ -842,6 +842,59 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.setup_danger_branches
       end
 
+      describe "#head_fetch_ref" do
+        before { @g.fetch_details }
+
+        it "is the head branch when the pull request is from the same repository" do
+          expect(@g.head_fetch_ref).to eq("orta-circle_ci2")
+        end
+
+        it "is the pull request ref when the pull request is from a fork" do
+          @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+
+          expect(@g.head_fetch_ref).to eq("refs/pull/800/head")
+        end
+
+        it "is the pull request ref when the fork was deleted" do
+          @g.pr_json["head"]["repo"] = nil
+
+          expect(@g.head_fetch_ref).to eq("refs/pull/800/head")
+        end
+      end
+
+      it "fetches the head of a pull request from a fork from the base repository" do
+        @g.fetch_details
+        @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("false")
+
+        expect(@g.scm).to receive(:exec)
+          .with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}")
+          .and_return("704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:exec).with("branch danger_base 704dc55988c6996f69b6873c2424be7d1de67bbe")
+
+        expect(@g.scm).to receive(:exec)
+          .with("rev-parse --quiet --verify 561827e46167077b5e53515b4b7349b8ae04610b^{commit}")
+          .and_return("", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("fetch --prune origin +refs/pull/800/head:refs/remotes/origin/pull/800/head")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
+      it "falls back to the head branch when origin has no ref for the pull request, e.g. origin is the fork" do
+        @g.fetch_details
+        @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+        allow(@g.scm).to receive(:exec)
+
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("master", "704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!)
+          .with("refs/pull/800/head", "561827e46167077b5e53515b4b7349b8ae04610b").and_raise("Commit 561827e4 doesn't exist.")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("orta-circle_ci2", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
       it "fetches when the branches are not in the local store of a shallow clone" do
         allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("true")
 
