@@ -11,6 +11,36 @@ RSpec.describe Danger::GitRepo, host: :github do
 
       expect(result).to match(/git-command-path/)
     end
+
+    it "runs git with an English locale even when LC_ALL and LANGUAGE are set" do
+      ENV["LC_ALL"] = "de_DE.UTF-8"
+      ENV["LANGUAGE"] = "de"
+      Dir.mktmpdir do |dir|
+        Dir.chdir dir do
+          `git init -b master`
+          `git config alias.show-env "!env"`
+
+          result = described_class.new.exec("show-env").lines.map(&:chomp)
+
+          expect(result).to include("LANG=en_US.UTF-8", "LC_ALL=en_US.UTF-8", "LANGUAGE=en_US:en")
+        end
+      end
+    end
+  end
+
+  describe "#origins" do
+    it "returns the fetch URL of origin with a non-English locale" do
+      ENV["LC_ALL"] = "de_DE.UTF-8"
+      ENV["LANGUAGE"] = "de"
+      Dir.mktmpdir do |dir|
+        Dir.chdir dir do
+          `git init -b master`
+          `git remote add origin git@github.com:danger/danger.git`
+
+          expect(described_class.new.origins).to eq("git@github.com:danger/danger.git")
+        end
+      end
+    end
   end
 
   describe "#diff_for_folder" do

@@ -109,7 +109,8 @@ module Danger
     end
 
     def default_env
-      { "LANG" => "en_US.UTF-8" }
+      # Danger parses git's output, so it must be in English. LC_ALL and LANGUAGE override LANG.
+      { "LANG" => "en_US.UTF-8", "LC_ALL" => "en_US.UTF-8", "LANGUAGE" => "en_US:en" }
     end
 
     def raise_if_we_cannot_find_the_commit(commitish)
