@@ -127,6 +127,21 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
         dm.parse(Pathname.new("."), outer_dangerfile)
         expect(dm.status_report[:messages]).to eq(["OK"])
       end
+
+      it "github: 'repo/name' downloads the default branch from GitHub" do
+        stub_request(:get, "https://raw.githubusercontent.com/example/example/HEAD/Dangerfile").to_return(status: 200, body: "message('OK')")
+        outer_dangerfile = "danger.import_dangerfile(github: 'example/example')"
+
+        dm.parse(Pathname.new("."), outer_dangerfile)
+        expect(dm.status_report[:messages]).to eq(["OK"])
+      end
+
+      it "github: 'repo/name', branch: 'custom-branch', path: 'path/to/Dangerfile' downloads from GitHub" do
+        outer_dangerfile = "danger.import_dangerfile(github: 'example/example', branch: 'custom-branch', path: 'path/to/Dangerfile')"
+
+        dm.parse(Pathname.new("."), outer_dangerfile)
+        expect(dm.status_report[:messages]).to eq(["OK"])
+      end
     end
 
     it "path: 'path'" do
