@@ -221,6 +221,10 @@ section.guide
           DANGER_GITLAB_API_BASE_URL=https://git.corp.evilcorp.com/api/v4
           ```
 
+          ### Threads
+
+          By default Danger posts its main merge request comment as a plain note. Set `DANGER_GITLAB_USE_THREADS=true` (or `1`, `yes` or `y`) to post it as a resolvable thread instead, so that it blocks merging when the project requires all threads to be resolved. On later runs Danger updates or removes that thread as it would a note, but it does not resolve or reopen it.
+
           [gitlab_token]: https://gitlab.com/profile/personal_access_tokens
 
       div.bitbucket_cloud

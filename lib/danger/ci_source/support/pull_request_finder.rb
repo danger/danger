@@ -10,7 +10,7 @@ module Danger
       @specific_pull_request_id = specific_pull_request_id
       @git_logs = git_logs
       @repo_slug = repo_slug
-      @remote = to_boolean(remote)
+      @remote = remote.to_s.danger_truthy?
       @remote_url = remote_url
     end
 
@@ -23,10 +23,6 @@ module Danger
     private
 
     attr_reader :specific_pull_request_id, :git_logs, :repo_slug, :remote, :remote_url
-
-    def to_boolean(maybe_string)
-      ["true", "1", "yes", "y", true].include?(maybe_string)
-    end
 
     def raise_pull_request_not_found!(_pull_request)
       if specific_pull_request_id.empty?

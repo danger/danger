@@ -56,6 +56,28 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
     end
   end
 
+  describe "threads" do
+    it "posts plain notes by default" do
+      expect(subject.use_threads?).to be(false)
+    end
+
+    ["true", "TRUE", "1", "yes", " true "].each do |value|
+      it "posts threads when `DANGER_GITLAB_USE_THREADS` is #{value.inspect}" do
+        env["DANGER_GITLAB_USE_THREADS"] = value
+
+        expect(subject.use_threads?).to be(true)
+      end
+    end
+
+    ["", "false", "0", "no", "truthy"].each do |value|
+      it "posts plain notes when `DANGER_GITLAB_USE_THREADS` is #{value.inspect}" do
+        env["DANGER_GITLAB_USE_THREADS"] = value
+
+        expect(subject.use_threads?).to be(false)
+      end
+    end
+  end
+
   describe "validation" do
     it "validates as an API source" do
       expect(subject.validates_as_api_source?).to be_truthy
@@ -258,6 +280,24 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           stub_version("10.7.0")
         end
 
+        it "creates a thread instead of a note when `DANGER_GITLAB_USE_THREADS` is set" do
+          env["DANGER_GITLAB_USE_THREADS"] = "true"
+          body = subject.generate_comment(
+            warnings: violations_factory(["Test warning"]),
+            errors: [],
+            messages: [],
+            template: "gitlab"
+          )
+          discussion = stub_request(:post, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions").with(
+            body: { body: body },
+            headers: expected_headers
+          ).to_return(status: 200, body: "", headers: {})
+
+          subject.update_pull_request!(warnings: violations_factory(["Test warning"]), errors: [], messages: [])
+
+          expect(discussion).to have_been_made
+        end
+
         context "existing comment" do
           before do
             remove_request_stub(@comments_stub)
@@ -347,6 +387,86 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         before do
           stub_version("11.7.0")
           skip "gitlab gem older than 4.6.0" if Gem.loaded_specs["gitlab"].version < Gem::Version.new("4.6.0")
+        end
+
+        context "with `DANGER_GITLAB_USE_THREADS` set" do
+          before do
+            env["DANGER_GITLAB_USE_THREADS"] = "true"
+          end
+
+          let(:discussions_url) { "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions" }
+          let(:notes_url) { "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes" }
+
+          it "creates the main comment as a thread instead of a note" do
+            body = subject.generate_comment(
+              warnings: violations_factory(["Test warning"]),
+              errors: [],
+              messages: [],
+              template: "gitlab"
+            )
+            discussion = stub_request(:post, discussions_url).with(
+              body: { body: body },
+              headers: expected_headers
+            ).to_return(status: 200, body: "", headers: {})
+
+            subject.update_pull_request!(warnings: violations_factory(["Test warning"]), errors: [], messages: [])
+
+            expect(discussion).to have_been_made
+            expect(a_request(:post, notes_url)).not_to have_been_made
+          end
+
+          context "with an existing Danger thread" do
+            before do
+              stub_merge_request_discussions(
+                "merge_request_1_discussions_thread_response",
+                "k0nserv%2Fdanger-test",
+                1
+              )
+            end
+
+            it "edits the existing thread note instead of creating a new thread" do
+              allow(subject).to receive(:random_compliment).and_return("random compliment")
+              body = subject.generate_comment(
+                warnings: violations_factory(["New Warning"]),
+                errors: [],
+                messages: [],
+                previous_violations: {
+                  warning: [],
+                  error: violations_factory(["Test error"]),
+                  message: []
+                },
+                template: "gitlab"
+              )
+              edit = stub_request(:put, "#{notes_url}/13471894").with(
+                body: { body: body },
+                headers: expected_headers
+              ).to_return(status: 200, body: "", headers: {})
+
+              subject.update_pull_request!(warnings: violations_factory(["New Warning"]), errors: [], messages: [])
+
+              expect(edit).to have_been_made
+              expect(a_request(:post, discussions_url)).not_to have_been_made
+            end
+
+            it "deletes the existing thread note and creates a new thread with --remove-previous-comments" do
+              delete = stub_request(:delete, "#{notes_url}/13471894").with(headers: expected_headers)
+              discussion = stub_request(:post, discussions_url).to_return(status: 200, body: "", headers: {})
+
+              subject.update_pull_request!(warnings: violations_factory(["New Warning"]), errors: [], messages: [], remove_previous_comments: true)
+
+              expect(delete).to have_been_made
+              expect(discussion).to have_been_made
+            end
+
+            it "deletes the existing thread note with --remove-previous-comments when there is nothing to report" do
+              delete = stub_request(:delete, "#{notes_url}/13471894").with(headers: expected_headers)
+
+              subject.update_pull_request!(warnings: [], errors: [], messages: [], remove_previous_comments: true)
+
+              expect(delete).to have_been_made
+              expect(a_request(:post, discussions_url)).not_to have_been_made
+            end
+          end
         end
 
         it "adds new comments inline" do
