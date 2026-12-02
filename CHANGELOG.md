@@ -11,6 +11,7 @@
 ## master
 
 <!-- Your comment below here -->
+* Support arbitrarily nested GitLab subgroups when parsing a merge request URL, instead of crashing `danger mr` with a `nil` id - [@ARAYN7011](https://github.com/ARAYN7011) [#1569](https://github.com/danger/danger/issues/1569)
 * Expose `gitlab.mr_commits` to list the commits of a GitLab merge request - [@rymai](https://github.com/rymai) [#1573](https://github.com/danger/danger/pull/1573)
 * Keep a stale non-sticky GitHub inline comment only when someone replied to it, using `in_reply_to_id`, instead of when any other comment is on the same line - [@kemchenj](https://github.com/kemchenj) [#1572](https://github.com/danger/danger/pull/1572)
 * Use an Octokit client without tokens when `support_tokenless_auth` is true, fixing `danger local` without a GitHub token - [@makimoto](https://github.com/makimoto) [#1571](https://github.com/danger/danger/pull/1571)

@@ -7,7 +7,7 @@ module Danger
     REGEXP = %r{
       ://[^/]+/
       (([^/]+/){1,2}_git/)?
-      (?<slug>[^/]+(/[^/]+){0,2})
+      (?<slug>[^/]+(/[^/]+)*?)
       (/(pull|pullrequest|merge_requests|pull-requests)/)
       (?<id>\d+)
     }x.freeze

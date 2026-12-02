@@ -62,6 +62,35 @@ RSpec.describe Danger::FindRepoInfoFromURL do
     end
   end
 
+  context "GitLab with nested subgroups" do
+    it "works with subgroups and the /-/ pattern" do
+      result = described_class.new("https://gitlab.com/gitlab-org/ruby/gems/gitlab-dangerfiles/-/merge_requests/349").call
+
+      expect(result).to have_attributes(
+        slug: "gitlab-org/ruby/gems/gitlab-dangerfiles",
+        id: "349"
+      )
+    end
+
+    it "works with a private host and a subgroup" do
+      result = described_class.new("https://gitlab.private.com/ipe/pat/ignition-ui/-/merge_requests/3").call
+
+      expect(result).to have_attributes(
+        slug: "ipe/pat/ignition-ui",
+        id: "3"
+      )
+    end
+
+    it "works with subgroups without the /-/ pattern" do
+      result = described_class.new("https://gitlab.com/group/sub/proj/merge_requests/3/").call
+
+      expect(result).to have_attributes(
+        slug: "group/sub/proj",
+        id: "3"
+      )
+    end
+  end
+
   context "Bitbucket" do
     context "bitbucket.org" do
       it "works with regular url" do
