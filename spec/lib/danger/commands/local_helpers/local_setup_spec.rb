@@ -26,7 +26,7 @@ RSpec.describe Danger::LocalSetup do
       expect do
         subject.setup(verbose: false) { ui.puts "evaluated" }
       end.to raise_error(SystemExit)
-      expect(ui.string).to include("only works with GitHub")
+      expect(ui.string).to include("only works with GitHub, GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps projects.")
       expect(ui.string).not_to include("evaluated")
     end
 

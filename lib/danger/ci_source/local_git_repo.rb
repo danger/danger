@@ -69,8 +69,9 @@ module Danger
     end
 
     def missing_remote_error_message
-      "danger cannot find your git remote, please set a remote. " \
-      "And the repository must host on GitHub.com or GitHub Enterprise."
+      "danger cannot find your git remote, please set a remote " \
+      "on GitHub, GitLab, Bitbucket Cloud, Bitbucket Server or Azure DevOps. " \
+      "For hosts other than github.com, set DANGER_GITHUB_HOST to the remote's host or pass the pull request URL to `danger pr`."
     end
 
     def find_remote_info(env)

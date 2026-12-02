@@ -152,7 +152,7 @@ RSpec.describe Danger::LocalGitRepo do
           expect { source(valid_env) }.to \
             raise_error(
               RuntimeError,
-              /danger cannot find your git remote, please set a remote. And the repository must host on GitHub.com or GitHub Enterprise./
+              /danger cannot find your git remote, please set a remote on GitHub, GitLab, Bitbucket Cloud, Bitbucket Server or Azure DevOps\. For hosts other than github\.com, set DANGER_GITHUB_HOST to the remote's host or pass the pull request URL to `danger pr`\./
             )
         end
       end
@@ -175,7 +175,7 @@ RSpec.describe Danger::LocalGitRepo do
             expect { source(valid_env.merge!("DANGER_GITHUB_HOST" => "git.robot.com")) }.to \
               raise_error(
                 RuntimeError,
-                /danger cannot find your git remote, please set a remote. And the repository must host on GitHub.com or GitHub Enterprise./
+                /danger cannot find your git remote, please set a remote on GitHub, GitLab, Bitbucket Cloud, Bitbucket Server or Azure DevOps\. For hosts other than github\.com, set DANGER_GITHUB_HOST to the remote's host or pass the pull request URL to `danger pr`\./
               )
           end
         end
