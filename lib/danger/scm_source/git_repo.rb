@@ -83,11 +83,8 @@ module Danger
     def ensure_commitish_exists_on_branch!(branch, commitish)
       return if commit_exists?(commitish)
 
-      depth = 0
       success =
-        (3..6).any? do |factor|
-          depth += Math.exp(factor).to_i
-
+        incremental_fetch_depths.any? do |depth|
           git_fetch_branch_to_depth(branch, depth)
           commit_exists?(commitish)
         end
@@ -100,12 +97,26 @@ module Danger
 
     private
 
+    # Fetching with --depth makes a full clone shallow, so only shallow repositories are deepened.
+    def shallow?
+      exec("rev-parse --is-shallow-repository") == "true"
+    end
+
+    # The depths to deepen a shallow repository to, one at a time, or a single fetch without a depth.
+    def incremental_fetch_depths
+      return [nil] unless shallow?
+
+      depth = 0
+      (3..6).map { |factor| depth += Math.exp(factor).to_i }
+    end
+
     def git_in_depth_fetch
-      exec("fetch --depth 1000000")
+      shallow? ? exec("fetch --depth 1000000") : exec("fetch")
     end
 
     def git_fetch_branch_to_depth(branch, depth)
-      exec("fetch --depth=#{depth} --prune origin +refs/heads/#{branch}:refs/remotes/origin/#{branch}")
+      depth_option = depth ? "--depth=#{depth} " : ""
+      exec("fetch #{depth_option}--prune origin +refs/heads/#{branch}:refs/remotes/origin/#{branch}")
     end
 
     def default_env
@@ -146,10 +157,7 @@ module Danger
 
       return unless from_is_ref || to_is_ref
 
-      depth = 0
-      (3..6).each do |factor|
-        depth += Math.exp(factor).to_i
-
+      incremental_fetch_depths.each do |depth|
         git_fetch_branch_to_depth(from, depth) if from_is_ref
         git_fetch_branch_to_depth(to, depth) if to_is_ref
         merge_base = possible_merge_base(repo, from, to)

@@ -842,7 +842,9 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.setup_danger_branches
       end
 
-      it "fetches when the branches are not in the local store" do
+      it "fetches when the branches are not in the local store of a shallow clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("true")
+
         # not in history
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
