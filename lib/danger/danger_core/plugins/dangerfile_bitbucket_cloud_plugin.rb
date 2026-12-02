@@ -140,5 +140,55 @@ module Danger
     def head_commit
       @bs.pr_json[:source][:commit][:hash]
     end
+
+    # @!group Bitbucket Cloud Misc
+    # Returns a list of Markdown links for a file, or files in the head repository.
+    # It returns a string of multiple links if passed an array.
+    # @note     Bitbucket Cloud does not render inline HTML in comments, so this returns Markdown links,
+    #           like {#markdown_link}.
+    # @param    [String or Array<String>] paths
+    #           A list of strings to convert to links
+    # @param    [Bool] full_path
+    #           Shows the full path as the link's text, defaults to `true`.
+    #
+    # @return [String]
+    #
+    def html_link(paths, full_path: true)
+      markdown_link(paths, full_path: full_path)
+    end
+
+    # @!group Bitbucket Cloud Misc
+    # Returns a list of Markdown links for a file, or files in the head repository.
+    # It returns a string of multiple links if passed an array.
+    # A line number can be added after a `#`, for example `lib/danger.rb#10`.
+    # @param    [String or Array<String>] paths
+    #           A list of strings to convert to Markdown links
+    # @param    [Bool] full_path
+    #           Shows the full path as the link's text, defaults to `true`.
+    #
+    # @return [String]
+    #
+    def markdown_link(paths, full_path: true)
+      create_link(paths, full_path) { |href, text| "[#{text}](#{href})" }
+    end
+
+    private
+
+    def create_link(paths, full_path)
+      paths = [paths] unless paths.kind_of?(Array)
+      repo = pr_json[:source][:repository][:links][:html][:href]
+
+      paths = paths.map do |path|
+        path, line = path.split("#")
+        url_path = path.delete_prefix("/").gsub(" ", "%20")
+        text = full_path ? path : File.basename(path)
+        line_ref = line ? "#lines-#{line}" : ""
+        yield("#{repo}/src/#{head_commit}/#{url_path}#{line_ref}", text)
+      end
+
+      return paths.first if paths.count < 2
+
+      "#{paths.first(paths.count - 1).join(', ')} & #{paths.last}"
+    end
   end
 end
