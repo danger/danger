@@ -77,8 +77,23 @@ module Danger
           end
         end
       end
+
+      host = REQUEST_SOURCE_PLUGIN_HOSTS[method_sym]
+      if host && arguments.empty? && keyword_arguments.empty?
+        raise NameError.new("`#{method_sym}` is only available for #{host}, so it is not defined with `danger dry_run` or on other hosts. Guard its use with `if defined?(#{method_sym})`.", method_sym)
+      end
+
       super
     end
+
+    REQUEST_SOURCE_PLUGIN_HOSTS = {
+      github: "GitHub pull requests",
+      gitlab: "GitLab merge requests",
+      bitbucket_cloud: "Bitbucket Cloud pull requests",
+      bitbucket_server: "Bitbucket Server pull requests",
+      vsts: "Azure DevOps pull requests"
+    }.freeze
+    private_constant :REQUEST_SOURCE_PLUGIN_HOSTS
 
     # cork_board not being set comes from plugins #585
     def initialize(env_manager, cork_board = nil)
