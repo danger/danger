@@ -566,7 +566,7 @@ module Danger
           @download_url = contents["download_url"]
         rescue Octokit::ClientError
           # Fallback to github.com
-          ref ||= "master"
+          ref ||= "HEAD"
           @download_url = "https://raw.githubusercontent.com/#{organisation}/#{repository}/#{ref}/#{path}"
         end
       end
