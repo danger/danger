@@ -43,4 +43,21 @@ RSpec.describe Danger::RequestSources::VSTSAPI, host: :vsts do
       expect { api.fetch_pr_json }.to raise_error(RuntimeError, %r{Error fetching .*pullRequests/1\?api-version=3.0: 404 .*Not found})
     end
   end
+
+  describe "#update_comment" do
+    let(:url) { "https://example.visualstudio.com/example/_apis/git/repositories/danger/pullRequests/1/threads/7/comments/8?api-version=3.0" }
+    let(:api) { described_class.new("danger", 1, stub_env) }
+
+    it "updates the comment without printing the request" do
+      stub_request(:patch, url).to_return(status: 200, body: "{}")
+      expect { api.update_comment(7, 8, "Hello") }.not_to output.to_stdout
+      expect(a_request(:patch, url).with(body: { content: "Hello" }.to_json)).to have_been_made
+    end
+
+    it "aborts with the HTTP status when Azure DevOps returns an error" do
+      stub_request(:patch, url).to_return(status: 403, body: "{}")
+      expect { api.update_comment(7, 8, "Hello") }.to raise_error(SystemExit).
+        and output(/Error updating comment on VSTS: 403/).to_stderr
+    end
+  end
 end
