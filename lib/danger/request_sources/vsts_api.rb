@@ -130,6 +130,8 @@ module Danger
         res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: use_ssl) do |http|
           http.request(req)
         end
+        raise "Error fetching #{uri}: #{res.code} (#{res.message}) - #{res.body}" unless res.kind_of?(Net::HTTPSuccess)
+
         JSON.parse(res.body, symbolize_names: true)
       end
 

@@ -34,4 +34,13 @@ RSpec.describe Danger::RequestSources::VSTSAPI, host: :vsts do
       expect(api.send(:use_ssl)).to eq(true)
     end
   end
+
+  describe "#fetch_pr_json" do
+    it "raises an error with the HTTP status when Azure DevOps returns an error" do
+      stub_request(:get, "https://example.visualstudio.com/example/_apis/git/repositories/danger/pullRequests/1?api-version=3.0").
+        to_return(status: 404, body: '{"message":"Not found."}')
+      api = described_class.new("danger", 1, stub_env)
+      expect { api.fetch_pr_json }.to raise_error(RuntimeError, %r{Error fetching .*pullRequests/1\?api-version=3.0: 404 .*Not found})
+    end
+  end
 end
