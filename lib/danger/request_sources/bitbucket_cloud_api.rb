@@ -125,6 +125,7 @@ module Danger
         res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) do |http|
           http.request(req)
         end
+        raise "Error fetching a Bitbucket Cloud OAuth access token from #{uri}: #{res.code} (#{res.message}) - #{res.body}" unless res.kind_of?(Net::HTTPSuccess)
 
         JSON.parse(res.body, symbolize_names: true)[:access_token]
       end
@@ -156,9 +157,12 @@ module Danger
           req["Authorization"] = "Bearer #{access_token}"
         end
         req.body = body
-        Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) do |http|
+        res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) do |http|
           http.request(req)
         end
+        raise error_writing("posting to", uri.to_s, res) unless res.kind_of?(Net::HTTPSuccess)
+
+        res
       end
 
       def delete(uri)
@@ -170,9 +174,13 @@ module Danger
         else
           req["Authorization"] = "Bearer #{access_token}"
         end
-        Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) do |http|
+        res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) do |http|
           http.request(req)
         end
+        # The comment may already be gone, e.g. when two Danger runs overlap.
+        raise error_writing("deleting", uri.to_s, res) unless res.kind_of?(Net::HTTPSuccess) || res.kind_of?(Net::HTTPNotFound)
+
+        res
       end
 
       def credentials_not_available
@@ -183,6 +191,10 @@ module Danger
 
       def error_fetching_json(url, status_code)
         "Error fetching json for: #{url}, status code: #{status_code}"
+      end
+
+      def error_writing(action, url, res)
+        "Error #{action} #{url} on Bitbucket Cloud: #{res.code} (#{res.message}) - #{res.body}"
       end
     end
   end
