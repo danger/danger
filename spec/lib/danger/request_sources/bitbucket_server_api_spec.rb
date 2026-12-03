@@ -59,6 +59,31 @@ RSpec.describe Danger::RequestSources::BitbucketServerAPI, host: :bitbucket_serv
     end
   end
 
+  describe "#delete_comment" do
+    it "raises an error with the HTTP status when Bitbucket Server returns an error" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 403, body: '{"errors":[{"message":"Forbidden"}]}')
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.to raise_error(RuntimeError, /Error deleting comment on Bitbucket Server: 403 .*Forbidden/)
+    end
+
+    it "warns and does not raise when the comment has replies or was edited" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 409, body: '{"errors":[{"message":"Comment was modified"}]}')
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.to output(/Could not delete an old Danger comment on Bitbucket Server: 409/).to_stderr
+    end
+  end
+
+  describe "#delete_comment when the comment is already gone" do
+    it "does not raise an error" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 404, body: "")
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.not_to raise_error
+    end
+  end
+
   describe "ssl verification" do
     it "sets ssl verification environment variable to false" do
       stub_env = { "DANGER_BITBUCKETSERVER_HOST" => "https://my_url", "DANGER_BITBUCKETSERVER_VERIFY_SSL" => "false" }
