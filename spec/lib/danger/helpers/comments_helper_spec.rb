@@ -504,6 +504,35 @@ COMMENT
       expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
       expect(result).to include("has been truncated")
     end
+
+    it "shares the maximum comment length between errors, warnings and messages" do
+      long_violations = (1..400).map { |i| "#{'x' * 200} #{i}" }
+      result = dummy.generate_comment(
+        errors: violations_factory(long_violations),
+        warnings: violations_factory(long_violations),
+        messages: violations_factory(long_violations),
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+      expect(result).to include("has been truncated to 0")
+      expect(result).to include('data-meta="generated_by_my_danger_id"')
+    end
+
+    it "omits markdowns which would exceed githubs maximum comment length" do
+      result = dummy.generate_comment(
+        warnings: violations_factory(["A warning"]),
+        markdowns: [markdown_factory("Short markdown"), markdown_factory("x" * 70_000), markdown_factory("Another markdown")],
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+      expect(result).to include("A warning")
+      expect(result).to include("Short markdown")
+      expect(result).not_to include("Another markdown")
+      expect(result).to include("Danger found 3 markdowns with this PR. Due to GitHub's max issue comment size, 2 of them have been omitted.")
+      expect(result).to include('data-meta="generated_by_my_danger_id"')
+    end
   end
 
   describe "#generate_message_group_comment" do
