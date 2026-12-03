@@ -423,14 +423,32 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.update_pull_request!(warnings: [], errors: [], messages: [], danger_id: "another_danger")
       end
 
-      # it "updates the comment if danger doesnt need to say anything but there are sticky violations" do
-      #   comments = [{ body: "generated_by_danger", id: "12" }]
-      #   allow(@g).to receive(:parse_comment).and_return({ errors: ["an error"] })
-      #   allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+      it "crosses out resolved sticky violations if danger doesn't need to say anything else" do
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
 
-      #   expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", any_args).and_return({})
-      #   @g.update_pull_request!(warnings: [], errors: [], messages: [])
-      # end
+        body = @g.generate_comment(errors: [Danger::Violation.new("An old error", true)], danger_id: "danger")
+        comments = [{ "body" => body, "id" => "12" }]
+        allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+        allow(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id)
+
+        expect(@g.client).not_to receive(:delete_comment).with("artsy/eigen", "12")
+        expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", %r{<del>An old error</del>}).and_return({})
+        @g.update_pull_request!(warnings: [], errors: [], messages: [])
+      end
+
+      it "keeps crossed out sticky violations if they were already resolved and danger doesn't need to say anything else" do
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+        body = @g.generate_comment(previous_violations: { error: [Danger::Violation.new("An old error", true)] }, danger_id: "danger")
+        expect(body).to match(%r{<del>An old error</del>})
+        comments = [{ "body" => body, "id" => "12" }]
+        allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+        allow(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id)
+
+        expect(@g.client).not_to receive(:delete_comment).with("artsy/eigen", "12")
+        expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", %r{<del>An old error</del>}).and_return({})
+        @g.update_pull_request!(warnings: [], errors: [], messages: [])
+      end
     end
 
     describe "#parse_message_from_row" do

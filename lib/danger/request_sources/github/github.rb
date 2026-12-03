@@ -212,8 +212,8 @@ module Danger
           delete_old_comments!(danger_id: danger_id)
         end
 
-        # If there are still violations to show
-        if main_violations_sum.any?
+        # If there are still violations to show, or sticky violations to show as resolved
+        if main_violations_sum.any? || previous_violations.any?
           body = generate_comment(**{
             template: "github",
             danger_id: danger_id,
