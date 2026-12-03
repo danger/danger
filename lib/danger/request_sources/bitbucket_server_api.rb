@@ -81,6 +81,11 @@ module Danger
         res = http(uri).start do |http|
           http.request(req)
         end
+
+        unless res.kind_of?(Net::HTTPSuccess)
+          raise "Error fetching #{uri} from Bitbucket Server: #{res.code} (#{res.message}) - #{res.body}"
+        end
+
         JSON.parse(res.body, symbolize_names: true)
       end
 

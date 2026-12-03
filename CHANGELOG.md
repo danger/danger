@@ -11,6 +11,7 @@
 ## master
 
 <!-- Your comment below here -->
+* Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Support arbitrarily nested GitLab subgroups when parsing a merge request URL, instead of crashing `danger mr` with a `nil` id - [@ARAYN7011](https://github.com/ARAYN7011) [#1569](https://github.com/danger/danger/issues/1569)
 * Expose `gitlab.mr_commits` to list the commits of a GitLab merge request - [@rymai](https://github.com/rymai) [#1573](https://github.com/danger/danger/pull/1573)

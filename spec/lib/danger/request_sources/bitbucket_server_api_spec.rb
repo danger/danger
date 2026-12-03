@@ -3,6 +3,18 @@
 require "danger/request_sources/bitbucket_server_api"
 
 RSpec.describe Danger::RequestSources::BitbucketServerAPI, host: :bitbucket_server do
+  describe "#fetch_pr_json" do
+    it "raises a clear error with the HTTP status and body when the request fails" do
+      api = described_class.new("danger", "danger", 1, stub_env)
+      stub_request(:get, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1").
+        to_return(status: 401, body: '{"errors":[{"message":"Authentication failed"}]}')
+
+      expect { api.fetch_pr_json }.to raise_error(
+        RuntimeError, %r{Error fetching .*pull-requests/1 from Bitbucket Server: 401 .*Authentication failed}
+      )
+    end
+  end
+
   describe "#inspect" do
     it "masks password on inspect" do
       allow(ENV).to receive(:[]).with("ENVDANGER_BITBUCKETSERVER_PASSWORD") { "supertopsecret" }
