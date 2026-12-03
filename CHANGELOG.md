@@ -15,6 +15,7 @@
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Fix the executor spec failing on GitHub Actions push builds - [@dblock](https://github.com/dblock) [#1591](https://github.com/danger/danger/pull/1591)
 * Raise an error with the HTTP status when Azure DevOps returns an error while fetching pull request data, instead of crashing with `NoMethodError` - [@dblock](https://github.com/dblock) [#1577](https://github.com/danger/danger/pull/1577)
+* Add `markdown_link` and `html_link` to the `bitbucket_cloud` plugin, which its examples used but it did not define - [@dblock](https://github.com/dblock) [#1585](https://github.com/danger/danger/pull/1585)
 * Keep smart quotes inside Dangerfile strings and comments, replacing only the ones used as Ruby quotes, and name the changed lines in the warning - [@dblock](https://github.com/dblock) [#1584](https://github.com/danger/danger/pull/1584)
 * List GitHub, GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps in `danger pr` and `danger local` errors, which said only GitHub was supported - [@dblock](https://github.com/dblock) [#1583](https://github.com/danger/danger/pull/1583)
 * Download `import_dangerfile(github: ...)` from GitHub when Danger runs on GitLab or another host, instead of fetching an HTML page from that host - [@dblock](https://github.com/dblock) [#1582](https://github.com/danger/danger/pull/1582)
