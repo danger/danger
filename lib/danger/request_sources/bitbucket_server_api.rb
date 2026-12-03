@@ -109,8 +109,15 @@ module Danger
       def delete(uri)
         req = Net::HTTP::Delete.new(uri.request_uri, { "Content-Type" => "application/json" })
         req.basic_auth @username, @password
-        http(uri).start do |http|
+        res = http(uri).start do |http|
           http.request(req)
+        end
+
+        # show error to the user when Bitbucket Server returned an error
+        case res
+        when Net::HTTPClientError, Net::HTTPServerError
+          # HTTP 4xx - 5xx
+          abort "\nError deleting comment on Bitbucket Server: #{res.code} (#{res.message}) - #{res.body}\n\n"
         end
       end
 

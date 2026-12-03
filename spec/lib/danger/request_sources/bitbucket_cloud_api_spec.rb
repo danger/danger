@@ -174,5 +174,39 @@ RSpec.describe Danger::RequestSources::BitbucketCloudAPI, host: :bitbucket_cloud
     context "when neither DANGER_BITBUCKETCLOUD_OAUTH_KEY and _SECRET are set" do
       it { is_expected.to be nil }
     end
+
+    context "when Bitbucket Cloud rejects the OAuth key and secret" do
+      let(:env) do
+        stub_env.merge(
+          "DANGER_BITBUCKETCLOUD_OAUTH_KEY" => "XXX",
+          "DANGER_BITBUCKETCLOUD_OAUTH_SECRET" => "YYY"
+        )
+      end
+
+      before do
+        stub_request(:post, "https://bitbucket.org/site/oauth2/access_token").
+          to_return(status: 400, body: '{"error":"invalid_client"}')
+      end
+
+      it "raises an error with the HTTP status" do
+        expect { api }.to raise_error(RuntimeError, /OAuth access token .*: 400 .*invalid_client/)
+      end
+    end
+  end
+
+  describe "#post_comment" do
+    it "raises an error with the HTTP status when Bitbucket Cloud returns an error" do
+      stub_request(:post, "https://api.bitbucket.org/2.0/repositories/ios/fancyapp/pullrequests/1/comments").
+        to_return(status: 403, body: '{"error":{"message":"Forbidden"}}')
+      expect { api.post_comment("Hello") }.to raise_error(RuntimeError, %r{Error posting to .*pullrequests/1/comments on Bitbucket Cloud: 403 .*Forbidden})
+    end
+  end
+
+  describe "#delete_comment" do
+    it "raises an error with the HTTP status when Bitbucket Cloud returns an error" do
+      stub_request(:delete, "https://api.bitbucket.org/2.0/repositories/ios/fancyapp/pullrequests/1/comments/42").
+        to_return(status: 404, body: '{"error":{"message":"Not found"}}')
+      expect { api.delete_comment(42) }.to raise_error(RuntimeError, %r{Error deleting .*pullrequests/1/comments/42 on Bitbucket Cloud: 404 .*Not found})
+    end
   end
 end
