@@ -15,6 +15,7 @@
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Fix the executor spec failing on GitHub Actions push builds - [@dblock](https://github.com/dblock) [#1591](https://github.com/danger/danger/pull/1591)
 * Raise an error with the HTTP status when Azure DevOps returns an error while fetching pull request data, instead of crashing with `NoMethodError` - [@dblock](https://github.com/dblock) [#1577](https://github.com/danger/danger/pull/1577)
+* List GitHub, GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps in `danger pr` and `danger local` errors, which said only GitHub was supported - [@dblock](https://github.com/dblock) [#1583](https://github.com/danger/danger/pull/1583)
 * Download `import_dangerfile(github: ...)` from GitHub when Danger runs on GitLab or another host, instead of fetching an HTML page from that host - [@dblock](https://github.com/dblock) [#1582](https://github.com/danger/danger/pull/1582)
 * Explain that `github`, `gitlab` and the other host plugins are not available with `danger dry_run` or on other hosts, instead of raising a generic undefined method error - [@dblock](https://github.com/dblock) [#1581](https://github.com/danger/danger/pull/1581)
 * Explain how to provide `DANGER_GITHUB_API_TOKEN` when `danger pr` cannot find a GitHub pull request, instead of failing with a raw 404 - [@dblock](https://github.com/dblock) [#1580](https://github.com/danger/danger/pull/1580)
