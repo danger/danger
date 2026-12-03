@@ -15,6 +15,7 @@
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Fix the executor spec failing on GitHub Actions push builds - [@dblock](https://github.com/dblock) [#1591](https://github.com/danger/danger/pull/1591)
 * Raise an error with the HTTP status when Azure DevOps returns an error while fetching pull request data, instead of crashing with `NoMethodError` - [@dblock](https://github.com/dblock) [#1577](https://github.com/danger/danger/pull/1577)
+* Fetch the head of GitHub pull requests from forks from `refs/pull/<number>/head`, which Danger could not find on origin - [@dblock](https://github.com/dblock) [#1588](https://github.com/danger/danger/pull/1588)
 * Fetch missing commits without `--depth` in full clones, which Danger made shallow - [@dblock](https://github.com/dblock) [#1587](https://github.com/danger/danger/pull/1587)
 * Keep GitHub comments within the 65,536 character limit by sharing one length budget between all tables and markdowns, omitting markdowns that do not fit - [@dblock](https://github.com/dblock) [#1586](https://github.com/danger/danger/pull/1586)
 * Add `markdown_link` and `html_link` to the `bitbucket_cloud` plugin, which its examples used but it did not define - [@dblock](https://github.com/dblock) [#1585](https://github.com/danger/danger/pull/1585)

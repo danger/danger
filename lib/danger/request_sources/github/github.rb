@@ -121,7 +121,7 @@ module Danger
         # we can use a github specific feature here:
         base_branch = self.pr_json["base"]["ref"]
         base_commit = self.pr_json["base"]["sha"]
-        head_branch = self.pr_json["head"]["ref"]
+        head_branch = head_fetch_ref
         head_commit = self.pr_json["head"]["sha"]
 
         # Next, we want to ensure that we have a version of the current branch at a known location
@@ -132,6 +132,16 @@ module Danger
         # the head of the PR ( e.g. the most recent commit that will be merged. )
         scm.ensure_commitish_exists_on_branch! head_branch, head_commit
         self.scm.exec "branch #{EnvironmentManager.danger_head_branch} #{head_commit}"
+      end
+
+      # The branch of a pull request from a fork is not on origin, but GitHub keeps the head
+      # of every pull request in the base repository, including those from deleted forks.
+      def head_fetch_ref
+        head_repo = self.pr_json["head"]["repo"]
+        base_repo = self.pr_json["base"]["repo"]
+        return self.pr_json["head"]["ref"] if head_repo && base_repo && head_repo["full_name"] == base_repo["full_name"]
+
+        "refs/pull/#{self.pr_json['number']}/head"
       end
 
       def fetch_details
