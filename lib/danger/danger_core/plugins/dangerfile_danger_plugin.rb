@@ -172,7 +172,13 @@ module Danger
       raise "`import_dangerfile_from_github` requires a string" unless slug.kind_of?(String)
 
       org, repo = slug.split("/")
-      download_url = env.request_source.file_url(organisation: org, repository: repo, branch: branch, path: path || "Dangerfile")
+      path ||= "Dangerfile"
+      download_url = if env.request_source.kind_of?(RequestSources::GitHub)
+                       env.request_source.file_url(organisation: org, repository: repo, branch: branch, path: path)
+                     else
+                       # Other request sources build URLs for their own host, so download from GitHub directly.
+                       "https://raw.githubusercontent.com/#{org}/#{repo}/#{branch || 'HEAD'}/#{path}"
+                     end
       local_path = download(download_url)
       @dangerfile.parse(Pathname.new(local_path))
     end
