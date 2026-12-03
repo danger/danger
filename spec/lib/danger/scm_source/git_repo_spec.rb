@@ -308,4 +308,58 @@ RSpec.describe Danger::GitRepo, host: :github do
       end
     end
   end
+
+  describe "#ensure_commitish_exists_on_branch!" do
+    def git(dir, command)
+      require "open3"
+      output, status = Open3.capture2e("git", "-C", dir, *command.split(" "))
+      raise "git #{command} failed: #{output}" unless status.success?
+
+      output.strip
+    end
+
+    def commit(dir, message)
+      File.write(File.join(dir, "file"), message)
+      git(dir, "add file")
+      git(dir, "-c user.name=Danger -c user.email=danger@example.com commit --no-gpg-sign -q -m #{message}")
+      git(dir, "rev-parse HEAD")
+    end
+
+    # An origin with a feature branch of 30 commits, cloned with the given options, then one more commit on origin.
+    def with_cloned_repo(clone_options)
+      Dir.mktmpdir do |tmp|
+        origin = File.join(tmp, "origin")
+        clone = File.join(tmp, "clone")
+        Dir.mkdir(origin)
+        git(origin, "init -q -b feature")
+        30.times { |i| commit(origin, "commit-#{i}") }
+        git(tmp, "clone -q #{clone_options} file://#{origin} #{clone}".squeeze(" "))
+        new_commit = commit(origin, "new")
+
+        repo = described_class.new
+        repo.folder = clone
+        yield repo, clone, new_commit
+      end
+    end
+
+    it "keeps a full clone complete" do
+      with_cloned_repo("") do |repo, clone, new_commit|
+        repo.ensure_commitish_exists_on_branch!("feature", new_commit)
+
+        expect(git(clone, "cat-file -t #{new_commit}")).to eq("commit")
+        expect(git(clone, "rev-parse --is-shallow-repository")).to eq("false")
+        expect(git(clone, "rev-list --count #{new_commit}")).to eq("31")
+      end
+    end
+
+    it "deepens a shallow clone" do
+      with_cloned_repo("--depth 1") do |repo, clone, new_commit|
+        repo.ensure_commitish_exists_on_branch!("feature", new_commit)
+
+        expect(git(clone, "cat-file -t #{new_commit}")).to eq("commit")
+        expect(git(clone, "rev-parse --is-shallow-repository")).to eq("true")
+        expect(git(clone, "rev-list --count #{new_commit}")).to eq("20")
+      end
+    end
+  end
 end
