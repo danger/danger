@@ -59,6 +59,16 @@ RSpec.describe Danger::RequestSources::BitbucketServerAPI, host: :bitbucket_serv
     end
   end
 
+  describe "#delete_comment" do
+    it "aborts with the HTTP status when Bitbucket Server returns an error" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 409, body: '{"errors":[{"message":"Comment was modified"}]}')
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.to raise_error(SystemExit).
+        and output(/Error deleting comment on Bitbucket Server: 409 .*Comment was modified/).to_stderr
+    end
+  end
+
   describe "ssl verification" do
     it "sets ssl verification environment variable to false" do
       stub_env = { "DANGER_BITBUCKETSERVER_HOST" => "https://my_url", "DANGER_BITBUCKETSERVER_VERIFY_SSL" => "false" }

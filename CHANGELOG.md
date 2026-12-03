@@ -15,6 +15,7 @@
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Fix the executor spec failing on GitHub Actions push builds - [@dblock](https://github.com/dblock) [#1591](https://github.com/danger/danger/pull/1591)
 * Raise an error with the HTTP status when Azure DevOps returns an error while fetching pull request data, instead of crashing with `NoMethodError` - [@dblock](https://github.com/dblock) [#1577](https://github.com/danger/danger/pull/1577)
+* Raise an error with the HTTP status when Bitbucket Cloud fails to issue an OAuth access token or to post or delete a comment, abort when Bitbucket Server fails to delete a comment, and stop printing the request when updating an Azure DevOps comment - [@dblock](https://github.com/dblock) [#1594](https://github.com/danger/danger/pull/1594)
 * Cross out resolved sticky violations on GitHub and GitLab when nothing else is reported, which left the comment unchanged - [@dblock](https://github.com/dblock) [#1589](https://github.com/danger/danger/pull/1589)
 * Fetch the head of GitHub pull requests from forks from `refs/pull/<number>/head`, which Danger could not find on origin - [@dblock](https://github.com/dblock) [#1588](https://github.com/danger/danger/pull/1588)
 * Fetch missing commits without `--depth` in full clones, which Danger made shallow - [@dblock](https://github.com/dblock) [#1587](https://github.com/danger/danger/pull/1587)
