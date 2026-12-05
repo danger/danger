@@ -29,6 +29,7 @@ jobs:
           - { ruby: "3.2", git: "4.3.0" }
           - { ruby: "3.3", git: "5.7.1" }
           - { git: "6.0.0" }
+          - { ruby: "4.0" }
           - { os: macos-latest }
           - { os: windows-latest }
     runs-on: ${{ matrix.entry.os || 'ubuntu-latest' }}
