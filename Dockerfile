@@ -1,4 +1,4 @@
-FROM ruby:3.2-alpine AS builder
+FROM ruby:4.0-alpine AS builder
 
 RUN apk add --no-cache build-base
 
@@ -8,7 +8,7 @@ COPY . /myapp
 ENV BUNDLE_WITHOUT="development:test"
 RUN gem install bundler && bundle install
 
-FROM ruby:3.2-alpine
+FROM ruby:4.0-alpine
 
 LABEL "com.github.actions.name"="Danger"
 LABEL "com.github.actions.description"="Runs danger in a docker container such as GitHub Actions"
