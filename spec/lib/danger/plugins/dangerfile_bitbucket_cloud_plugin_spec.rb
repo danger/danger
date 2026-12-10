@@ -60,5 +60,33 @@ RSpec.describe Danger::DangerfileBitbucketCloudPlugin, host: :bitbucket_cloud do
         expect(plugin.head_commit).to eq("b6f5656b6ac9")
       end
     end
+
+    describe "#markdown_link" do
+      it "links a file in the head repository at the head commit" do
+        expect(plugin.markdown_link("Classes/Main Categories/Feed/FeedViewController.m")).to eq(
+          "[Classes/Main Categories/Feed/FeedViewController.m](https://bitbucket.org/ios/fancyapp/src/b6f5656b6ac9/Classes/Main%20Categories/Feed/FeedViewController.m)"
+        )
+      end
+
+      it "links a line number" do
+        expect(plugin.markdown_link("/lib/danger.rb#10", full_path: false)).to eq(
+          "[danger.rb](https://bitbucket.org/ios/fancyapp/src/b6f5656b6ac9/lib/danger.rb#lines-10)"
+        )
+      end
+
+      it "joins multiple links" do
+        expect(plugin.markdown_link(%w(a.rb b.rb c.rb))).to eq(
+          "[a.rb](https://bitbucket.org/ios/fancyapp/src/b6f5656b6ac9/a.rb), " \
+          "[b.rb](https://bitbucket.org/ios/fancyapp/src/b6f5656b6ac9/b.rb) & " \
+          "[c.rb](https://bitbucket.org/ios/fancyapp/src/b6f5656b6ac9/c.rb)"
+        )
+      end
+    end
+
+    describe "#html_link" do
+      it "returns a Markdown link" do
+        expect(plugin.html_link("a.rb")).to eq("[a.rb](https://bitbucket.org/ios/fancyapp/src/b6f5656b6ac9/a.rb)")
+      end
+    end
   end
 end
