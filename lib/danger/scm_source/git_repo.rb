@@ -114,9 +114,11 @@ module Danger
       shallow? ? exec("fetch --depth 1000000") : exec("fetch")
     end
 
+    # @param [String] branch a branch name, or a full ref such as `refs/pull/1/head`
     def git_fetch_branch_to_depth(branch, depth)
       depth_option = depth ? "--depth=#{depth} " : ""
-      exec("fetch #{depth_option}--prune origin +refs/heads/#{branch}:refs/remotes/origin/#{branch}")
+      ref = branch.start_with?("refs/") ? branch : "refs/heads/#{branch}"
+      exec("fetch #{depth_option}--prune origin +#{ref}:#{ref.sub(%r{\Arefs/(heads/)?}, 'refs/remotes/origin/')}")
     end
 
     def default_env

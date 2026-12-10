@@ -352,6 +352,18 @@ RSpec.describe Danger::GitRepo, host: :github do
       end
     end
 
+    it "fetches a commit that is only in a pull request ref" do
+      with_cloned_repo("") do |repo, clone, new_commit|
+        origin = File.join(File.dirname(clone), "origin")
+        git(origin, "update-ref refs/pull/1/head #{new_commit}")
+        git(origin, "reset -q --hard HEAD~1")
+
+        repo.ensure_commitish_exists_on_branch!("refs/pull/1/head", new_commit)
+
+        expect(git(clone, "rev-parse refs/remotes/origin/pull/1/head")).to eq(new_commit)
+      end
+    end
+
     it "deepens a shallow clone" do
       with_cloned_repo("--depth 1") do |repo, clone, new_commit|
         repo.ensure_commitish_exists_on_branch!("feature", new_commit)
