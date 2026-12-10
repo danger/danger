@@ -154,7 +154,7 @@ RSpec.describe Danger::Init do
   end
 
   describe "repository GitHub Actions integration" do
-    it "delegates privileged commenting without checking out PR code and restricts the base to master" do
+    it "delegates privileged commenting without checking out PR code and allows stacked PRs on any base" do
       workflow = YAML.load_file(File.join(Danger.gem_path, ".github/workflows/CI-comment.yml"))
       template = YAML.load_file(File.join(Danger.gem_path, "lib/assets/danger-comment.yml"))
 
@@ -162,7 +162,7 @@ RSpec.describe Danger::Init do
       expect(workflow.fetch("on", workflow[true]).fetch("workflow_run").fetch("workflows")).to eq(["CI"])
       expect(workflow.fetch("jobs")).to eq("comment" => {
         "uses" => template.fetch("jobs").fetch("comment").fetch("uses"),
-        "with" => { "base-branch" => "master" }
+        "with" => { "base-branch" => "*" }
       })
     end
 
