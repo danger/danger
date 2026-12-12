@@ -12,7 +12,7 @@ module Danger
     def setup(verbose: false)
       source = dm.env.ci_source
       if source.nil? or source.repo_slug.empty?
-        cork.puts "danger local failed because it only works with GitHub and Bitbucket server projects at the moment. Sorry.".red
+        cork.puts "danger local failed because it only works with GitHub, GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps projects.".red
         exit 0
       end
       gh = dm.env.request_source
