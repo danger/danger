@@ -51,6 +51,42 @@ RSpec.describe Danger::Dangerfile, host: :github do
     expect(results[:warnings]).to eq(["A warning"])
   end
 
+  describe "smart quotes" do
+    it "keeps smart quotes inside strings" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message('Use “quotes” and it’s fine')"
+
+      expect(dm.status_report[:messages]).to eq(["Use “quotes” and it’s fine"])
+      expect(@output.string).not_to include("smart quotes")
+    end
+
+    it "replaces smart quotes that break the syntax and names the lines" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message('OK')\nmessage(“Smart”)\nmessage(‘Quotes’)\n"
+
+      expect(dm.status_report[:messages]).to eq(["OK", "Smart", "Quotes"])
+      expect(@output.string).to include("Your Dangerfile has had smart quotes sanitised on lines 2, 3.")
+    end
+
+    it "replaces smart quotes around a string containing a smart apostrophe and keeps comments" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "# “Comment”\nmessage(“it’s fine”)\n"
+
+      expect(dm.status_report[:messages]).to eq(["it's fine"])
+      expect(@output.string).to include("Your Dangerfile has had smart quotes sanitised on line 2.")
+    end
+  end
+
+  describe "smart quotes around a straight apostrophe" do
+    it "replaces smart quotes around a string containing a straight apostrophe" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message(“Don't do that”)\nwarn(“x”)\n"
+
+      expect(dm.status_report[:messages]).to eq(["Don't do that"])
+      expect(dm.status_report[:warnings]).to eq(["x"])
+    end
+  end
+
   it "explains that a request source plugin is not available" do
     dm = testing_dangerfile
 
