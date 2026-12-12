@@ -99,9 +99,18 @@ module Danger
 
       if scm_provider == :gitlab
         client(env).merge_request(repo_slug, specific_pull_request_id)
+      elsif scm_provider == :github
+        find_remote_github_pull_request(env)
       else
         client(env).pull_request(repo_slug, specific_pull_request_id)
       end
+    end
+
+    def find_remote_github_pull_request(env)
+      client(env).pull_request(repo_slug, specific_pull_request_id)
+    rescue Octokit::NotFound
+      raise "Pull request #{specific_pull_request_id} was not found in #{repo_slug}. " \
+            "If you're trying to test a private repository, please provide a valid API token through the DANGER_GITHUB_API_TOKEN environment variable."
     end
 
     def both_present?
