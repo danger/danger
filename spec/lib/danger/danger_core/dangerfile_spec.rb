@@ -51,6 +51,20 @@ RSpec.describe Danger::Dangerfile, host: :github do
     expect(results[:warnings]).to eq(["A warning"])
   end
 
+  it "explains that a request source plugin is not available" do
+    dm = testing_dangerfile
+
+    # The attr_reader for a plugin is defined on the class once any Dangerfile loads it, so call method_missing directly.
+    expect { dm.method_missing(:vsts) }.to raise_error(NameError, /`vsts` is only available for Azure DevOps pull requests, .*`danger dry_run`.*`if defined\?\(vsts\)`/)
+  end
+
+  it "keeps the default error for other missing methods" do
+    dm = testing_dangerfile
+
+    expect { dm.method_missing(:vsts, "argument") }.to raise_error(NameError) { |e| expect(e.message).not_to include("only available") }
+    expect { dm.method_missing(:unknown_plugin) }.to raise_error(NameError) { |e| expect(e.message).not_to include("only available") }
+  end
+
   it "allows failure" do
     code = "fail 'fail1'\n" \
            "failure 'fail2'\n"
