@@ -213,7 +213,7 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
       it "returns a valid fallback URL" do
         url = @g.file_url(repository: "danger", organisation: "teapot", path: "Dangerfile")
-        expect(url).to eq("https://raw.githubusercontent.com/teapot/danger/master/Dangerfile")
+        expect(url).to eq("https://raw.githubusercontent.com/teapot/danger/HEAD/Dangerfile")
       end
     end
 
