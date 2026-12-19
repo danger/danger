@@ -16,6 +16,8 @@ This will run the Danger environment locally, making it possible to iterate and 
 
 For closed source projects, make sure to setup the `DANGER_GITHUB_API_TOKEN` environment variable before attempting to run `local`.  If you are trying to access an Enterprise Github instance, `DANGER_GITHUB_HOST` and `DANGER_GITHUB_API_HOST` must be set.
 
+If you use `puts` for debugging, set `DANGER_SILENCE_PUTS_WARNING=true` before running Danger locally or in CI. This silences the warning and keeps the output in the log. Use `message` to post text on the pull request.
+
 For extra debugging powers, append `--pry` to the end of your command and you'll get put into a REPL. Then you can be a [Danger Wizard](#i-want-to-be-a-danger-wizard).
 
 

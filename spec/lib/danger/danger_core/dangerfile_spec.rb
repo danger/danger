@@ -23,6 +23,22 @@ RSpec.describe Danger::Dangerfile, host: :github do
     dm.parse Pathname.new(""), dangerfile_code
   end
 
+  describe "the puts warning" do
+    it "warns by default" do
+      ENV.delete("DANGER_SILENCE_PUTS_WARNING")
+      dm = testing_dangerfile
+      expect(dm.ui).to receive(:puts).with(/You used `puts`/)
+      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
+    end
+
+    it "allows debug output without the warning when explicitly silenced" do
+      ENV["DANGER_SILENCE_PUTS_WARNING"] = "true"
+      dm = testing_dangerfile
+      expect(dm.ui).not_to receive(:puts).with(/You used `puts`/)
+      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
+    end
+  end
+
   it "raises elegantly with bad ruby code inside the Dangerfile" do
     dangerfile_code = "asdas = asdasd + asdasddas"
     dm = testing_dangerfile

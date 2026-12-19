@@ -11,6 +11,7 @@
 ## master
 
 <!-- Your comment below here -->
+* Set `DANGER_SILENCE_PUTS_WARNING=true` to use `puts` for debugging without a warning - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1363](https://github.com/danger/danger/issues/1363)
 * Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Document how to allow Danger report comments on stacked pull requests that target branches other than the default - [@dblock](https://github.com/dblock) [#1599](https://github.com/danger/danger/pull/1599)
