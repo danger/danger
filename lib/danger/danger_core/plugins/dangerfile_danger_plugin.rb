@@ -78,7 +78,7 @@ module Danger
     # @option opts [String] :gem Gem name
     # @option opts [String] :ref The name of branch, tag or commit
     # @option opts [String] :branch Alias of :ref
-    # @option opts [String] :path Path to Dangerfile
+    # @option opts [String] :path Path to Dangerfile. Local paths are relative to the importing local Dangerfile.
     # @return   [void]
     def import_dangerfile(opts)
       if opts.kind_of?(String)
@@ -137,8 +137,25 @@ module Danger
     def import_dangerfile_from_path(path)
       raise "`import_dangerfile_from_path` requires a string" unless path.kind_of?(String)
 
+      if !@remote_import && @dangerfile.defined_in_file && Pathname.new(path).relative?
+        directory = File.dirname(@dangerfile.defined_in_file.to_s)
+        base = @dangerfile.evaluation_directory
+        directory = File.absolute_path(directory, base) if base && base != Dir.pwd
+        path = File.join(directory, path) unless directory == "."
+      end
       local_path = File.file?(path) ? path : File.join(path, "Dangerfile")
-      @dangerfile.parse(Pathname.new(local_path))
+      parse_import(local_path, remote: false)
+    end
+
+    # Downloaded Dangerfiles keep resolving local imports from the working directory.
+    def parse_import(path, remote: true)
+      previous_remote = @remote_import
+      previous_file = @dangerfile.defined_in_file
+      @remote_import = remote
+      @dangerfile.parse(Pathname.new(path))
+    ensure
+      @remote_import = previous_remote
+      @dangerfile.defined_in_file = previous_file
     end
 
     # @!group Danger
@@ -174,7 +191,7 @@ module Danger
       org, repo = slug.split("/")
       download_url = env.request_source.file_url(organisation: org, repository: repo, branch: branch, path: path || "Dangerfile")
       local_path = download(download_url)
-      @dangerfile.parse(Pathname.new(local_path))
+      parse_import(local_path)
     end
 
     # @!group Danger
@@ -191,7 +208,7 @@ module Danger
     def import_dangerfile_from_gitlab(slug_or_project_id, branch = nil, path = nil)
       download_url = env.request_source.file_url(repository: slug_or_project_id, branch: branch, path: path || "Dangerfile")
       local_path = download(download_url)
-      @dangerfile.parse(Pathname.new(local_path))
+      parse_import(local_path)
     end
 
     # @!group Danger
@@ -205,7 +222,7 @@ module Danger
       raise "`import_dangerfile_from_url` requires a string" unless url.kind_of?(String)
 
       local_path = download(url)
-      @dangerfile.parse(Pathname.new(local_path))
+      parse_import(local_path)
     end
 
     # @!group Plugins

@@ -160,6 +160,38 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
       expect(dm.status_report[:messages]).to eq(["OK"])
     end
 
+    it "resolves sibling imports inside a gem relative to its Dangerfile" do
+      Dir.mktmpdir do |dir|
+        gem_dir = File.join(dir, "rules")
+        Dir.mkdir(gem_dir)
+        Dir.mkdir(File.join(gem_dir, "commits"))
+        File.write(File.join(gem_dir, "Dangerfile"), <<~RUBY)
+          danger.import_dangerfile(path: "commits")
+          danger.import_dangerfile(path: "reviews.rb")
+        RUBY
+        File.write(File.join(gem_dir, "commits", "Dangerfile"), "message 'commits'")
+        File.write(File.join(gem_dir, "reviews.rb"), "message 'reviews'")
+        File.write(File.join(dir, "project.rb"), "message 'project'")
+        allow(Gem::Specification).to receive(:find_by_name).with("rules").and_return(double(gem_dir: gem_dir))
+
+        dm.parse(Pathname.new(dir).join("Dangerfile"), <<~RUBY)
+          danger.import_dangerfile(gem: "rules")
+          danger.import_dangerfile(path: "project.rb")
+        RUBY
+        expect(dm.status_report[:messages]).to eq(%w(commits reviews project))
+      end
+    end
+
+    it "keeps local imports in a downloaded Dangerfile relative to the working directory" do
+      url = "https://example.com/Dangerfile"
+      stub_request(:get, url).to_return(body: "danger.import_dangerfile(path: 'project')")
+      allow(File).to receive(:open).and_call_original
+      expect(File).to receive(:open).with(Pathname.new("project/Dangerfile"), "r:utf-8").and_return("message 'local'")
+
+      dm.parse(Pathname.new("rules/Dangerfile"), "danger.import_dangerfile(url: '#{url}')")
+      expect(dm.status_report[:messages]).to eq(["local"])
+    end
+
     it "url: 'url'" do
       outer_dangerfile = "danger.import_dangerfile(url: 'https://raw.githubusercontent.com/example/example/master/Dangerfile')"
 

@@ -29,6 +29,7 @@
 * Default `danger init` to GitHub Actions without a personal access token when no CI is detected in a GitHub repository, including support for pull requests from forks - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
 * Detect existing CI in `danger init`, preserve existing configuration, and support non-Ruby projects with a tooling Gemfile - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
 * Fix inline-comment crashes when plugins mix string and integer line numbers for the same file - [@dblock](https://github.com/dblock) [#1566](https://github.com/danger/danger/pull/1566)
+* Resolve local `path:` imports relative to the importing Dangerfile, including inside gems - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1251](https://github.com/danger/danger/issues/1251)
 <!-- Your comment above here -->
 
 ## 9.6.2

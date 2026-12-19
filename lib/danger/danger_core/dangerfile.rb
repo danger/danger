@@ -27,6 +27,9 @@ module Danger
     #
     attr_accessor :defined_in_file
 
+    # Working directory when evaluation of the current Dangerfile started.
+    attr_reader :evaluation_directory
+
     # @return [String] a string useful to represent the Dangerfile in a message
     #         presented to the user.
     #
@@ -205,6 +208,8 @@ module Danger
         ui.puts "You used `puts` in your Dangerfile. To print out text to GitHub use `message` instead"
       end
 
+      previous_directory = @evaluation_directory
+      @evaluation_directory = Dir.pwd
       self.defined_in_file = path
       instance_eval do
         # rubocop:disable Lint/RescueException
@@ -215,6 +220,8 @@ module Danger
         raise DSLError.new(message, path, e.backtrace, contents)
 
         # rubocop:enable Lint/RescueException
+      ensure
+        @evaluation_directory = previous_directory
       end
     end
 
