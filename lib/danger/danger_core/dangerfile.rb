@@ -202,7 +202,8 @@ module Danger
       end
 
       if contents.include?("puts") && !ENV.fetch("DANGER_SILENCE_PUTS_WARNING", "").danger_truthy?
-        ui.puts "You used `puts` in your Dangerfile. To print out text to GitHub use `message` instead"
+        ui.puts "You used `puts` in your Dangerfile. To print out text to GitHub use `message` instead. " \
+          "To use `puts` for debugging, set DANGER_SILENCE_PUTS_WARNING=true."
       end
 
       self.defined_in_file = path

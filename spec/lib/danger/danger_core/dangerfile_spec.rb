@@ -31,6 +31,13 @@ RSpec.describe Danger::Dangerfile, host: :github do
       expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
     end
 
+    it "keeps the warning and explains how to opt out when the setting is false" do
+      ENV["DANGER_SILENCE_PUTS_WARNING"] = "false"
+      dm = testing_dangerfile
+      expect(dm.ui).to receive(:puts).with(/You used `puts`.*DANGER_SILENCE_PUTS_WARNING=true/)
+      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
+    end
+
     it "allows debug output without the warning when explicitly silenced" do
       ENV["DANGER_SILENCE_PUTS_WARNING"] = "true"
       dm = testing_dangerfile
