@@ -23,6 +23,25 @@ RSpec.describe Danger::Dangerfile, host: :github do
     dm.parse Pathname.new(""), dangerfile_code
   end
 
+  describe "the puts warning" do
+    it "warns when the Dangerfile calls puts" do
+      dm = testing_dangerfile
+      expect(dm.ui).to receive(:puts).with(/You used `puts`/)
+      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
+    end
+
+    it "does not warn when the word is only part of a name, string or comment" do
+      dm = testing_dangerfile
+      code = <<~DANGERFILE
+        # Do not use puts here
+        inputs = ["puts"]
+        message(inputs.first)
+      DANGERFILE
+      expect(dm.ui).not_to receive(:puts).with(/You used `puts`/)
+      dm.parse Pathname.new("Dangerfile"), code
+    end
+  end
+
   it "raises elegantly with bad ruby code inside the Dangerfile" do
     dangerfile_code = "asdas = asdasd + asdasddas"
     dm = testing_dangerfile
