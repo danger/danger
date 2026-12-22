@@ -2,6 +2,7 @@
 
 # So much was ripped direct from CocoaPods-Core - thanks!
 
+require "ripper"
 require "danger/danger_core/dangerfile_dsl"
 require "danger/danger_core/standard_error"
 require "danger/danger_core/message_aggregator"
@@ -201,9 +202,8 @@ module Danger
           "you should turn off smart quotes in your editor of choice.".red
       end
 
-      if contents.include?("puts") && !ENV.fetch("DANGER_SILENCE_PUTS_WARNING", "").danger_truthy?
-        ui.puts "You used `puts` in your Dangerfile. To print out text to GitHub use `message` instead. " \
-          "To use `puts` for debugging, set DANGER_SILENCE_PUTS_WARNING=true."
+      if calls_puts?(contents)
+        ui.puts "You used `puts` in your Dangerfile. To print out text to GitHub use `message` instead"
       end
 
       self.defined_in_file = path
@@ -315,6 +315,20 @@ module Danger
     end
 
     private
+
+    # Whether the code calls `puts` without a receiver. Comments, strings and
+    # names that only contain the word, such as `inputs`, do not count.
+    def calls_puts?(contents)
+      nodes = [Ripper.sexp(contents)]
+      until nodes.empty?
+        node = nodes.pop
+        next unless node.kind_of?(Array)
+        return true if %i(command fcall vcall).include?(node[0]) && node[1][1] == "puts"
+
+        nodes.concat(node)
+      end
+      false
+    end
 
     def eval_file(contents, path)
       eval(contents, nil, path.to_s) # rubocop:disable Security/Eval

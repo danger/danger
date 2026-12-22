@@ -24,25 +24,21 @@ RSpec.describe Danger::Dangerfile, host: :github do
   end
 
   describe "the puts warning" do
-    it "warns by default" do
-      ENV.delete("DANGER_SILENCE_PUTS_WARNING")
+    it "warns when the Dangerfile calls puts" do
       dm = testing_dangerfile
       expect(dm.ui).to receive(:puts).with(/You used `puts`/)
       expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
     end
 
-    it "keeps the warning and explains how to opt out when the setting is false" do
-      ENV["DANGER_SILENCE_PUTS_WARNING"] = "false"
+    it "does not warn when the word is only part of a name, string or comment" do
       dm = testing_dangerfile
-      expect(dm.ui).to receive(:puts).with(/You used `puts`.*DANGER_SILENCE_PUTS_WARNING=true/)
-      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
-    end
-
-    it "allows debug output without the warning when explicitly silenced" do
-      ENV["DANGER_SILENCE_PUTS_WARNING"] = "true"
-      dm = testing_dangerfile
+      code = <<~DANGERFILE
+        # Do not use puts here
+        inputs = ["puts"]
+        message(inputs.first)
+      DANGERFILE
       expect(dm.ui).not_to receive(:puts).with(/You used `puts`/)
-      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
+      dm.parse Pathname.new("Dangerfile"), code
     end
   end
 
