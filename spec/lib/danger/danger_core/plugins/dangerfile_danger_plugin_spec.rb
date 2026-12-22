@@ -160,6 +160,94 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
       expect(dm.status_report[:messages]).to eq(["OK"])
     end
 
+    it "resolves sibling imports inside a gem relative to its Dangerfile" do
+      Dir.mktmpdir do |dir|
+        gem_dir = File.join(dir, "rules")
+        Dir.mkdir(gem_dir)
+        Dir.mkdir(File.join(gem_dir, "commits"))
+        File.write(File.join(gem_dir, "Dangerfile"), <<~RUBY)
+          danger.import_dangerfile(path: "commits")
+          danger.import_dangerfile(path: "reviews.rb")
+        RUBY
+        File.write(File.join(gem_dir, "commits", "Dangerfile"), "message 'commits'")
+        File.write(File.join(gem_dir, "reviews.rb"), "message 'reviews'")
+        File.write(File.join(dir, "project.rb"), "message 'project'")
+        allow(Gem::Specification).to receive(:find_by_name).with("rules").and_return(double(gem_dir: gem_dir))
+
+        dm.parse(Pathname.new(dir).join("Dangerfile"), <<~RUBY)
+          danger.import_dangerfile(gem: "rules")
+          danger.import_dangerfile(path: "project.rb")
+        RUBY
+        expect(dm.status_report[:messages]).to eq(%w(commits reviews project))
+      end
+    end
+
+    it "keeps local imports in a downloaded Dangerfile relative to the working directory" do
+      url = "https://example.com/Dangerfile"
+      stub_request(:get, url).to_return(body: "danger.import_dangerfile(path: 'project')")
+      allow(File).to receive(:open).and_call_original
+      expect(File).to receive(:open).with(Pathname.new("project/Dangerfile"), "r:utf-8").and_return("message 'local'")
+
+      dm.parse(Pathname.new("rules/Dangerfile"), "danger.import_dangerfile(url: '#{url}')")
+      expect(dm.status_report[:messages]).to eq(["local"])
+    end
+
+    def in_project(files)
+      dm # reads the git remote, so build it before leaving the repository
+      Dir.mktmpdir do |dir|
+        files.each do |name, content|
+          file = File.join(dir, name)
+          FileUtils.mkdir_p(File.dirname(file))
+          File.write(file, content)
+        end
+        Dir.chdir(dir) { yield dir }
+      end
+    end
+
+    def import_from_ci(code)
+      dm.parse(Pathname.new("ci/Dangerfile"), code)
+      dm.status_report[:messages]
+    end
+
+    it "resolves imports next to a Dangerfile given by a relative path" do
+      in_project("ci/rules.rb" => "message 'sibling'", "rules.rb" => "message 'root'") do
+        expect(import_from_ci("danger.import_dangerfile(path: 'rules.rb')")).to eq(["sibling"])
+      end
+    end
+
+    it "falls back to the working directory when nothing is next to the importer" do
+      in_project("ci/rules/Dangerfile" => "message 'from root'") do
+        expect(import_from_ci("danger.import_dangerfile(path: 'ci/rules')")).to eq(["from root"])
+      end
+    end
+
+    it "leaves an absolute path unchanged" do
+      in_project("shared.rb" => "message 'absolute'") do |dir|
+        code = "danger.import_dangerfile(path: #{File.join(dir, 'shared.rb').inspect})"
+        expect(import_from_ci(code)).to eq(["absolute"])
+      end
+    end
+
+    it "finds siblings after the Dangerfile changes directory" do
+      in_project("ci/rules.rb" => "message 'sibling'", "other/.keep" => "") do
+        code = "Dir.chdir('other') { danger.import_dangerfile(path: 'rules.rb') }"
+        expect(import_from_ci(code)).to eq(["sibling"])
+      end
+    end
+
+    it "restores the importing Dangerfile when an import raises" do
+      in_project("ci/broken/Dangerfile" => "raise 'boom'", "ci/rules.rb" => "message 'sibling'") do
+        code = <<~DANGERFILE
+          begin
+            danger.import_dangerfile(path: "broken")
+          rescue Danger::DSLError
+          end
+          danger.import_dangerfile(path: "rules.rb")
+        DANGERFILE
+        expect(import_from_ci(code)).to eq(["sibling"])
+      end
+    end
+
     it "url: 'url'" do
       outer_dangerfile = "danger.import_dangerfile(url: 'https://raw.githubusercontent.com/example/example/master/Dangerfile')"
 
