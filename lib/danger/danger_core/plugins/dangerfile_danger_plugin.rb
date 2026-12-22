@@ -78,7 +78,7 @@ module Danger
     # @option opts [String] :gem Gem name
     # @option opts [String] :ref The name of branch, tag or commit
     # @option opts [String] :branch Alias of :ref
-    # @option opts [String] :path Path to Dangerfile. Local paths are relative to the importing local Dangerfile.
+    # @option opts [String] :path Path to Dangerfile. A relative path is looked up next to the importing local Dangerfile, then in the working directory.
     # @return   [void]
     def import_dangerfile(opts)
       if opts.kind_of?(String)
@@ -137,14 +137,28 @@ module Danger
     def import_dangerfile_from_path(path)
       raise "`import_dangerfile_from_path` requires a string" unless path.kind_of?(String)
 
-      if !@remote_import && @dangerfile.defined_in_file && Pathname.new(path).relative?
-        directory = File.dirname(@dangerfile.defined_in_file.to_s)
-        base = @dangerfile.evaluation_directory
-        directory = File.absolute_path(directory, base) if base && base != Dir.pwd
-        path = File.join(directory, path) unless directory == "."
-      end
-      local_path = File.file?(path) ? path : File.join(path, "Dangerfile")
+      local_path = find_beside_importer(path) || dangerfile_at(path)
       parse_import(local_path, remote: false)
+    end
+
+    def dangerfile_at(path)
+      File.file?(path) ? path : File.join(path, "Dangerfile")
+    end
+
+    # Looks for a relative path next to the importing Dangerfile. Returns nil
+    # when nothing is there, so the path is read from the working directory.
+    def find_beside_importer(path)
+      # Downloaded Dangerfiles live in a temporary directory with no siblings.
+      return if @remote_import || !@dangerfile.defined_in_file || !Pathname.new(path).relative?
+
+      directory = File.dirname(@dangerfile.defined_in_file.to_s)
+      base = @dangerfile.evaluation_directory
+      # A relative importer path stops resolving if the Dangerfile changed directory.
+      directory = File.absolute_path(directory, base) if base && base != Dir.pwd
+      return if directory == "."
+
+      candidate = dangerfile_at(File.join(directory, path))
+      candidate if File.file?(candidate)
     end
 
     # Downloaded Dangerfiles keep resolving local imports from the working directory.

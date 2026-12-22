@@ -27,6 +27,7 @@ module Danger
     #
     attr_accessor :defined_in_file
 
+    # @!visibility private
     # Working directory when evaluation of the current Dangerfile started.
     attr_reader :evaluation_directory
 

@@ -192,6 +192,62 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
       expect(dm.status_report[:messages]).to eq(["local"])
     end
 
+    def in_project(files)
+      dm # reads the git remote, so build it before leaving the repository
+      Dir.mktmpdir do |dir|
+        files.each do |name, content|
+          file = File.join(dir, name)
+          FileUtils.mkdir_p(File.dirname(file))
+          File.write(file, content)
+        end
+        Dir.chdir(dir) { yield dir }
+      end
+    end
+
+    def import_from_ci(code)
+      dm.parse(Pathname.new("ci/Dangerfile"), code)
+      dm.status_report[:messages]
+    end
+
+    it "resolves imports next to a Dangerfile given by a relative path" do
+      in_project("ci/rules.rb" => "message 'sibling'", "rules.rb" => "message 'root'") do
+        expect(import_from_ci("danger.import_dangerfile(path: 'rules.rb')")).to eq(["sibling"])
+      end
+    end
+
+    it "falls back to the working directory when nothing is next to the importer" do
+      in_project("ci/rules/Dangerfile" => "message 'from root'") do
+        expect(import_from_ci("danger.import_dangerfile(path: 'ci/rules')")).to eq(["from root"])
+      end
+    end
+
+    it "leaves an absolute path unchanged" do
+      in_project("shared.rb" => "message 'absolute'") do |dir|
+        code = "danger.import_dangerfile(path: #{File.join(dir, 'shared.rb').inspect})"
+        expect(import_from_ci(code)).to eq(["absolute"])
+      end
+    end
+
+    it "finds siblings after the Dangerfile changes directory" do
+      in_project("ci/rules.rb" => "message 'sibling'", "other/.keep" => "") do
+        code = "Dir.chdir('other') { danger.import_dangerfile(path: 'rules.rb') }"
+        expect(import_from_ci(code)).to eq(["sibling"])
+      end
+    end
+
+    it "restores the importing Dangerfile when an import raises" do
+      in_project("ci/broken/Dangerfile" => "raise 'boom'", "ci/rules.rb" => "message 'sibling'") do
+        code = <<~DANGERFILE
+          begin
+            danger.import_dangerfile(path: "broken")
+          rescue Danger::DSLError
+          end
+          danger.import_dangerfile(path: "rules.rb")
+        DANGERFILE
+        expect(import_from_ci(code)).to eq(["sibling"])
+      end
+    end
+
     it "url: 'url'" do
       outer_dangerfile = "danger.import_dangerfile(url: 'https://raw.githubusercontent.com/example/example/master/Dangerfile')"
 
