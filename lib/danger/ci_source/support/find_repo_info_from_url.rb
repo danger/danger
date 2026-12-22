@@ -16,7 +16,7 @@ module Danger
     REGEXPBB = %r{
       (?:[/:])projects
       /([^/.]+)
-      /repos/([^/.]+)
+      /repos/([^/]+)
       /pull-requests
       /(\d+)
     }x.freeze
