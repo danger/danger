@@ -44,8 +44,8 @@ module Danger
         next unless after_match
 
         {
-          before: before_match.captures.first,
-          after: after_match.captures.first
+          before: unescape_path(before_match.captures.first),
+          after: unescape_path(after_match.captures.first)
         }
       end.compact
     end
@@ -99,6 +99,13 @@ module Danger
     end
 
     private
+
+    # Git quotes paths with non-ASCII characters or quotes, for example "\346\226\207.md"
+    def unescape_path(path)
+      return path unless path.start_with?('"')
+
+      Git::EscapedPath.new(path[1..-2]).unescape
+    end
 
     def git_in_depth_fetch
       exec("fetch --depth 1000000")

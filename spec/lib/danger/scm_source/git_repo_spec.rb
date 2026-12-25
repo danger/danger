@@ -307,5 +307,33 @@ RSpec.describe Danger::GitRepo, host: :github do
         end
       end
     end
+
+    it "returns readable names for files with non-ASCII characters, spaces and quotes" do
+      Dir.mktmpdir do |dir|
+        Dir.chdir dir do
+          `git init -b master`
+          `git remote add origin git@github.com:danger/danger.git`
+
+          File.write("文件.md", "hi")
+          File.write("a \"b\".md", "bye")
+          `git add .`
+          `git commit --no-gpg-sign -m "Add files"`
+          `git checkout -b rename_files --quiet`
+
+          File.rename("文件.md", "résumé.md")
+          File.rename("a \"b\".md", "c d.md")
+          `git add -A .`
+          `git commit --no-gpg-sign -m "Rename files"`
+
+          @dm = testing_dangerfile
+          @dm.env.scm.diff_for_folder(dir, from: "master", to: "rename_files")
+
+          expect(@dm.git.renamed_files).to contain_exactly(
+            { before: "文件.md", after: "résumé.md" },
+            { before: "a \"b\".md", after: "c d.md" }
+          )
+        end
+      end
+    end
   end
 end
