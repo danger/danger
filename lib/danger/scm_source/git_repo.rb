@@ -28,8 +28,10 @@ module Danger
       # Get raw diff with --find-renames --diff-filter
       # We need to pass --find-renames cause
       # older versions of git don't use this flag as default
+      # Without core.quotePath, git leaves non-ASCII characters as they are in
+      # quoted paths, and Git::EscapedPath only handles escaped ones
       diff = exec(
-        "diff #{self.diff.from} #{self.diff.to} --find-renames --diff-filter=R"
+        "-c core.quotePath=true diff #{self.diff.from} #{self.diff.to} --find-renames --diff-filter=R"
       ).lines.map { |line| line.tr("\n", "") }
 
       before_name_regexp = /^rename from (.*)$/

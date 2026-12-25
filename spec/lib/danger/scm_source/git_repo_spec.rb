@@ -308,20 +308,20 @@ RSpec.describe Danger::GitRepo, host: :github do
       end
     end
 
-    it "returns readable names for files with non-ASCII characters, spaces and quotes" do
+    it "returns readable names for files with non-ASCII characters and spaces" do
       Dir.mktmpdir do |dir|
         Dir.chdir dir do
           `git init -b master`
           `git remote add origin git@github.com:danger/danger.git`
 
           File.write("文件.md", "hi")
-          File.write("a \"b\".md", "bye")
+          File.write("a b.md", "bye")
           `git add .`
           `git commit --no-gpg-sign -m "Add files"`
           `git checkout -b rename_files --quiet`
 
           File.rename("文件.md", "résumé.md")
-          File.rename("a \"b\".md", "c d.md")
+          File.rename("a b.md", "c d.md")
           `git add -A .`
           `git commit --no-gpg-sign -m "Rename files"`
 
@@ -330,8 +330,41 @@ RSpec.describe Danger::GitRepo, host: :github do
 
           expect(@dm.git.renamed_files).to contain_exactly(
             { before: "文件.md", after: "résumé.md" },
-            { before: "a \"b\".md", after: "c d.md" }
+            { before: "a b.md", after: "c d.md" }
           )
+        end
+      end
+    end
+
+    [true, false].each do |quote_path|
+      it "returns readable names for files with quotes when core.quotePath is #{quote_path}" do
+        skip "Windows does not allow quotes in file names" if Gem.win_platform?
+
+        Dir.mktmpdir do |dir|
+          Dir.chdir dir do
+            `git init -b master`
+            `git remote add origin git@github.com:danger/danger.git`
+            `git config core.quotePath #{quote_path}`
+
+            File.write("a \"b\".md", "hi")
+            File.write("文 \"b\".md", "bye")
+            `git add .`
+            `git commit --no-gpg-sign -m "Add files"`
+            `git checkout -b rename_files --quiet`
+
+            File.rename("a \"b\".md", "c d.md")
+            File.rename("文 \"b\".md", "é \"d\".md")
+            `git add -A .`
+            `git commit --no-gpg-sign -m "Rename files"`
+
+            @dm = testing_dangerfile
+            @dm.env.scm.diff_for_folder(dir, from: "master", to: "rename_files")
+
+            expect(@dm.git.renamed_files).to contain_exactly(
+              { before: "a \"b\".md", after: "c d.md" },
+              { before: "文 \"b\".md", after: "é \"d\".md" }
+            )
+          end
         end
       end
     end
