@@ -28,8 +28,10 @@ module Danger
       # Get raw diff with --find-renames --diff-filter
       # We need to pass --find-renames cause
       # older versions of git don't use this flag as default
+      # Without core.quotePath, git leaves non-ASCII characters as they are in
+      # quoted paths, and Git::EscapedPath only handles escaped ones
       diff = exec(
-        "diff #{self.diff.from} #{self.diff.to} --find-renames --diff-filter=R"
+        "-c core.quotePath=true diff #{self.diff.from} #{self.diff.to} --find-renames --diff-filter=R"
       ).lines.map { |line| line.tr("\n", "") }
 
       before_name_regexp = /^rename from (.*)$/
@@ -44,8 +46,8 @@ module Danger
         next unless after_match
 
         {
-          before: before_match.captures.first,
-          after: after_match.captures.first
+          before: unescape_path(before_match.captures.first),
+          after: unescape_path(after_match.captures.first)
         }
       end.compact
     end
@@ -99,6 +101,13 @@ module Danger
     end
 
     private
+
+    # Git quotes paths with non-ASCII characters or quotes, for example "\346\226\207.md"
+    def unescape_path(path)
+      return path unless path.start_with?('"')
+
+      Git::EscapedPath.new(path[1..-2]).unescape
+    end
 
     def git_in_depth_fetch
       exec("fetch --depth 1000000")
