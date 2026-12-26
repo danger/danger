@@ -48,6 +48,30 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
         expect(dm.example_ping.echo).to eq("Hi there 🎉")
       end
 
+      it "raises with the HTTP status when the download fails" do
+        stub_request(:get, "https://krausefx.com/missing.rb").to_return(status: 404, body: "404: Not Found")
+
+        expect do
+          dm.danger.import_plugin("https://krausefx.com/missing.rb")
+        end.to raise_error("Could not download https://krausefx.com/missing.rb: HTTP 404")
+      end
+
+      it "does not include the query string in the download error" do
+        stub_request(:get, "https://gitlab.example.com/raw?private_token=secret").to_return(status: 404, body: "404 Not Found")
+
+        expect do
+          dm.danger.import_plugin("https://gitlab.example.com/raw?private_token=secret")
+        end.to raise_error("Could not download https://gitlab.example.com/raw: HTTP 404")
+      end
+
+      it "does not include credentials from the user info in the download error" do
+        stub_request(:get, %r{example\.com/plugin\.rb}).to_return(status: 404, body: "404 Not Found")
+
+        expect do
+          dm.danger.import_plugin("https://x-access-token:secret@example.com/plugin.rb")
+        end.to raise_error("Could not download https://example.com/plugin.rb: HTTP 404")
+      end
+
       it "rejects unencrypted plugins" do
         expect do
           dm.danger.import_plugin("http://unencrypted.org")
@@ -61,7 +85,7 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
       api_url = "https://api.github.com/repos/example/example/contents/Dangerfile?ref"
       api_url_custom = "https://api.github.com/repos/example/example/contents/path/to/Dangerfile?ref=custom-branch"
 
-      download_url = "https://raw.githubusercontent.com/example/example/master/Dangerfile"
+      download_url = "https://raw.githubusercontent.com/example/example/HEAD/Dangerfile"
       download_url_custom = "https://raw.githubusercontent.com/example/example/custom-branch/path/to/Dangerfile"
       mock_dangerfile = "message('OK')"
 
@@ -123,6 +147,20 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
 
       it "gitlab: 'repo/name', branch: 'custom-branch', path: 'path/to/Dangerfile'" do
         outer_dangerfile = "danger.import_dangerfile(gitlab: 1, branch: 'custom-branch', path: 'path/to/Dangerfile')"
+
+        dm.parse(Pathname.new("."), outer_dangerfile)
+        expect(dm.status_report[:messages]).to eq(["OK"])
+      end
+
+      it "github: 'repo/name' downloads the default branch from GitHub" do
+        outer_dangerfile = "danger.import_dangerfile(github: 'example/example')"
+
+        dm.parse(Pathname.new("."), outer_dangerfile)
+        expect(dm.status_report[:messages]).to eq(["OK"])
+      end
+
+      it "github: 'repo/name', branch: 'custom-branch', path: 'path/to/Dangerfile' downloads from GitHub" do
+        outer_dangerfile = "danger.import_dangerfile(github: 'example/example', branch: 'custom-branch', path: 'path/to/Dangerfile')"
 
         dm.parse(Pathname.new("."), outer_dangerfile)
         expect(dm.status_report[:messages]).to eq(["OK"])
@@ -249,7 +287,7 @@ RSpec.describe Danger::Dangerfile::DSL, host: :github do
     end
 
     it "url: 'url'" do
-      outer_dangerfile = "danger.import_dangerfile(url: 'https://raw.githubusercontent.com/example/example/master/Dangerfile')"
+      outer_dangerfile = "danger.import_dangerfile(url: 'https://raw.githubusercontent.com/example/example/HEAD/Dangerfile')"
 
       dm.parse(Pathname.new("."), outer_dangerfile)
       expect(dm.status_report[:messages]).to eq(["OK"])
