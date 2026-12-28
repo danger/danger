@@ -227,7 +227,7 @@ RSpec.describe Danger::Executor, use: :ci_helper do
     end
 
     def to_json(raw)
-      JSON.parse(raw)
+      JSON.parse(raw.dup.force_encoding(Encoding::UTF_8))
     end
 
     def swiftweekly_pr_89_as_json(head_sha, base_sha)

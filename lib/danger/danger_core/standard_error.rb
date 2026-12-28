@@ -39,7 +39,7 @@ module Danger
     #         be raised.
     #
     def contents
-      @contents ||= dsl_path && File.exist?(dsl_path) && File.read(dsl_path)
+      @contents ||= dsl_path && File.exist?(dsl_path) && File.read(dsl_path, encoding: Encoding::UTF_8)
     end
 
     # The message of the exception reports the content of podspec for the

@@ -127,7 +127,7 @@ module Danger
         end
         raise "Error fetching a Bitbucket Cloud OAuth access token from #{uri}: #{res.code} (#{res.message}) - #{res.body}" unless res.kind_of?(Net::HTTPSuccess)
 
-        JSON.parse(res.body, symbolize_names: true, encoding: Encoding::UTF_8)[:access_token]
+        JSON.parse(res.body, symbolize_names: true)[:access_token]
       end
 
       def fetch_json(uri)
@@ -144,7 +144,7 @@ module Danger
         end
         raise error_fetching_json(uri.to_s, res.code) unless res.code == "200"
 
-        JSON.parse(res.body, symbolize_names: true, encoding: Encoding::UTF_8)
+        JSON.parse(res.body, symbolize_names: true)
       end
 
       def post(uri, body)

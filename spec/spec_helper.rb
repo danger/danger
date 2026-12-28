@@ -98,7 +98,7 @@ def fixture_txt(file)
 end
 
 def fixture_json(file, **opts)
-  JSON.load_file("spec/fixtures/#{file}.json", encoding: Encoding::UTF_8, **opts)
+  JSON.parse(File.read("spec/fixtures/#{file}.json", encoding: Encoding::UTF_8), **opts)
 end
 
 def comment_fixture(file)
