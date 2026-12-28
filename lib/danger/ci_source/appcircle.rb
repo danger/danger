@@ -65,7 +65,7 @@ module Danger
         # Try to parse the URL as a valid URI. This should cover the cases of http/https/ssh URLs.
         begin
           uri = URI.parse(url)
-          return uri.path.sub(%r{^(/)}, "").sub(/(.git)$/, "")
+          return uri.path.sub(%r{^(/)}, "").sub(/\.git$/, "")
         rescue URI::InvalidURIError
           # In case URL could not be parsed fallback to git URL parsing.
           repo_slug_asgiturl(url)
