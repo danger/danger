@@ -281,6 +281,12 @@ RSpec.describe Danger::Jenkins do
         expect(source.repo_slug).to eq("DANGER/danger.test")
       end
 
+      it "gets out a repo slug with a dot in name from a BitBucket Server clone URL" do
+        valid_env["GIT_URL"] = "ssh://git@bitbucket.example.com:7999/projects/DANGER/repos/danger.test.git"
+
+        expect(source.repo_slug).to eq("DANGER/danger.test")
+      end
+
       it "gets out a repo slug with multiple groups ssh" do
         valid_env["GIT_URL"] = "git@gitlab.com:danger/systems/danger.git"
 
