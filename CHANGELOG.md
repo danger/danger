@@ -11,6 +11,7 @@
 ## master
 
 <!-- Your comment below here -->
+* Read GitHub event files, `git` output and the Dangerfile lines quoted in errors as UTF-8 when the host locale is not UTF-8, and no longer crash when `git` output has invalid UTF-8 - [@ojab](https://github.com/ojab) [#1505](https://github.com/danger/danger/pull/1505)
 * Return readable names from `git.renamed_files` for files with non-ASCII characters or quotes in their names, instead of escaped ones like `"\346\226\207.md"` - [@DaniilPak](https://github.com/DaniilPak) [#1604](https://github.com/danger/danger/pull/1604)
 * Only warn about `puts` when the Dangerfile calls it, not when the word appears in a name, string or comment - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1600](https://github.com/danger/danger/pull/1600)
 * Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)

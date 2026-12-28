@@ -53,6 +53,16 @@ RSpec.describe Danger::CustomCIWithGithub do
   end
 
   describe "#new" do
+    it "reads a UTF-8 event file when the host locale is not UTF-8" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "event.json")
+        File.binwrite(path, JSON.generate(number: 42, title: "caf\u00e9", repository: { clone_url: "https://github.com/danger/danger.git" }))
+        valid_env["GITHUB_EVENT_PATH"] = path
+
+        expect(source.pull_request_id).to eq 42
+      end
+    end
+
     describe "repo slug" do
       it "gets out a repo slug" do
         expect(source.repo_slug).to eq("danger/danger")

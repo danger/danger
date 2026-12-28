@@ -28,6 +28,29 @@ RSpec.describe Danger::GitRepo, host: :github do
     end
   end
 
+  describe "#exec output encoding" do
+    def exec_show(content)
+      Dir.mktmpdir do |dir|
+        Dir.chdir dir do
+          `git init -b master`
+          File.binwrite("file.txt", content)
+          `git add file.txt`
+
+          described_class.new.exec("show :file.txt")
+        end
+      end
+    end
+
+    it "is UTF-8 when the host locale is not" do
+      expect(Encoding.default_external).to eq Encoding::US_ASCII
+      expect(exec_show("caf\u00e9")).to eq "caf\u00e9"
+    end
+
+    it "replaces invalid bytes instead of raising" do
+      expect(exec_show("caf\xE9 ".b)).to eq "caf\uFFFD"
+    end
+  end
+
   describe "#origins" do
     it "returns the fetch URL of origin with a non-English locale" do
       ENV["LC_ALL"] = "de_DE.UTF-8"

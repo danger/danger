@@ -18,6 +18,19 @@ RSpec.describe Danger::DSLError do
 
   subject { Danger::DSLError.new(description, file_path, backtrace) }
 
+  it "quotes a Dangerfile with non-ASCII characters when the host locale is not UTF-8" do
+    allow(Danger).to receive(:danger_outdated?).and_return(false)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "Dangerfile")
+      File.binwrite(path, "message 'caf\u00e9'\nraise 'oops'\n")
+      error = described_class.new("Invalid caf\u00e9", path, ["#{path}:2:in 'parse'"])
+
+      expect(error.message).to include("Invalid caf\u00e9", "message 'caf\u00e9'")
+      expect(error.to_markdown.message).to include("message 'caf\u00e9'")
+    end
+  end
+
   describe "#message" do
     context "when danger version outdated" do
       before { allow(Danger).to receive(:danger_outdated?).and_return(0) }
