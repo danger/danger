@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
   let(:env) { stub_env.merge("CI_MERGE_REQUEST_IID" => 1) }
   let(:dangerfile) { testing_dangerfile(env) }
@@ -63,6 +65,33 @@ RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
         expect(plugin.mr_changes[0].to_h).to match(hash_including("old_path" => "Dangerfile", "new_path" => "Dangerfile", "a_mode" => "100644", "b_mode" => "100644", "new_file" => false, "renamed_file" => false, "deleted_file" => false, "diff" => an_instance_of(String)))
         expect(plugin.mr_changes[1].to_h).to match(hash_including("old_path" => "a", "new_path" => "a", "a_mode" => "0", "b_mode" => "100644", "new_file" => true, "renamed_file" => false, "deleted_file" => false, "diff" => "--- /dev/null\n+++ b/a\n@@ -0,0 +1 @@\n+Danger rocks!\n"))
         expect(plugin.mr_changes[2].to_h).to match(hash_including("old_path" => "b", "new_path" => "b", "a_mode" => "0", "b_mode" => "100644", "new_file" => true, "renamed_file" => false, "deleted_file" => false, "diff" => "--- /dev/null\n+++ b/b\n@@ -0,0 +1 @@\n+Test message please ignore\n"))
+      end
+    end
+  end
+
+  describe "#mr_commits" do
+    before do
+      stub_merge_request_commits(
+        "merge_request_1_commits_response",
+        "k0nserv\%2Fdanger-test",
+        1
+      )
+    end
+
+    it "returns the merge request commits" do
+      with_git_repo(origin: "git@gitlab.com:k0nserv/danger-test.git") do
+        expect(plugin.mr_commits.size).to eq(1)
+        expect(plugin.mr_commits[0].to_h).to match(hash_including(
+                                                     "id" => "4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7",
+                                                     "short_id" => "4ec55c9f",
+                                                     "title" => "Update engineering productivity handbook references",
+                                                     "message" => "Update engineering productivity handbook references\n",
+                                                     "author_name" => "John Doe",
+                                                     "author_email" => "john@example.com",
+                                                     "committer_name" => "Jane Doe",
+                                                     "committer_email" => "jane@example.com",
+                                                     "web_url" => "https://gitlab.com/k0nserv/danger-test/-/commit/4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7"
+                                                   ))
       end
     end
   end

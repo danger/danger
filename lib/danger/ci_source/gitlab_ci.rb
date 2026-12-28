@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # http://docs.gitlab.com/ce/ci/variables/README.html
 require "uri"
 require "danger/request_sources/github/github"
@@ -23,6 +25,10 @@ module Danger
   # for the purpose of CI/CD, while hosting your repo on GitHub, set the
   # `DANGER_GITHUB_API_TOKEN` as well as the project repo URL to
   # `DANGER_PROJECT_REPO_URL`.
+  #
+  # Set `DANGER_GITLAB_USE_THREADS` to `true` to post the main Danger comment as a
+  # resolvable thread instead of a plain note, so that it blocks merging when the
+  # project requires all threads to be resolved.
 
   class GitLabCI < CI
     def self.validates_as_ci?(env)

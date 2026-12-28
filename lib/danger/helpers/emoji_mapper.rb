@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module Danger
   class EmojiMapper
     DATA = {
@@ -22,12 +24,12 @@ module Danger
     }.freeze
 
     def initialize(template)
-      @template = DATA.has_key?(template) ? template : "github"
+      @template = DATA.key?(template) ? template : "github"
     end
 
     def map(emoji)
-      emoji&.delete! ":"
-      DATA[template][emoji]
+      cleaned_emoji = emoji&.delete(":") || emoji
+      DATA[template][cleaned_emoji]
     end
 
     def from_type(type)

@@ -1,9 +1,11 @@
+# frozen_string_literal: true
+
 require "danger/helpers/comments_helper"
 require "danger/danger_core/messages/violation"
 require "danger/danger_core/messages/markdown"
 require "danger/danger_core/message_group"
 
-SINGLE_TABLE_COMMENT = <<-EOS.freeze
+SINGLE_TABLE_COMMENT = <<-EOS
   Other comment content
   <table>
     <thead><tr><th width="50"></th><th width="100%">1 Error</th></tr></thead>
@@ -20,7 +22,7 @@ SINGLE_TABLE_COMMENT = <<-EOS.freeze
   </p>
 EOS
 
-MULTI_TABLE_COMMENT = <<-EOS.freeze
+MULTI_TABLE_COMMENT = <<-EOS
   Other comment content
   <table>
     <thead><tr><th width="50"></th><th width="100%">1 Error</th></tr></thead>
@@ -48,7 +50,7 @@ EOS
 
 GITHUB_MAX_COMMENT_LENGTH = 65_536
 
-SINGLE_TABLE_COMMENT_NEW_TABLE_IDENTIFIER = <<-EOS.freeze
+SINGLE_TABLE_COMMENT_NEW_TABLE_IDENTIFIER = <<-EOS
   Other comment content
   <table>
     <thead><tr><th width="50"></th><th data-danger-table="true" width="95%">1 Error</th></tr></thead>
@@ -501,6 +503,81 @@ COMMENT
       result = dummy.generate_comment(warnings: violations_factory(warnings), errors: violations_factory([]), messages: [])
       expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
       expect(result).to include("has been truncated")
+    end
+
+    it "shares the maximum comment length between errors, warnings and messages" do
+      long_violations = (1..400).map { |i| "#{'x' * 200} #{i}" }
+      result = dummy.generate_comment(
+        errors: violations_factory(long_violations),
+        warnings: violations_factory(long_violations),
+        messages: violations_factory(long_violations),
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+      expect(result).to include("has been truncated to 0")
+      expect(result).to include('data-meta="generated_by_my_danger_id"')
+    end
+
+    it "omits resolved violations which would exceed githubs maximum comment length" do
+      new_errors = (1..400).map { |i| "#{'n' * 200} #{i}" }
+      previous_errors = (1..400).map { |i| "#{'p' * 200} #{i}" }
+      result = dummy.generate_comment(
+        errors: violations_factory(new_errors),
+        previous_violations: { error: violations_factory(previous_errors) },
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+      expect(result).to include('data-meta="generated_by_my_danger_id"')
+    end
+
+    it "keeps live warnings when there are many resolved violations" do
+      previous_errors = (1..300).map { |i| "#{'p' * 200} #{i}" }
+      result = dummy.generate_comment(
+        warnings: violations_factory((1..5).map { |i| "Live warning #{i}" }),
+        previous_violations: { error: violations_factory(previous_errors) },
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+      (1..5).each { |i| expect(result).to include("Live warning #{i}") }
+    end
+
+    it "stays within githubs maximum comment length with many very short violations" do
+      short = violations_factory(Array.new(1_000, "x"))
+      result = dummy.generate_comment(
+        warnings: short,
+        errors: short,
+        messages: short,
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+    end
+
+    it "words the omitted note for a single markdown" do
+      result = dummy.generate_comment(
+        markdowns: [markdown_factory("x" * 70_000)],
+        danger_id: "my_danger_id"
+      )
+
+      expect(result).to include("Danger found 1 markdown with this PR. Due to GitHub's max issue comment size, 1 of 1 were omitted.")
+    end
+
+    it "omits markdowns which would exceed githubs maximum comment length" do
+      result = dummy.generate_comment(
+        warnings: violations_factory(["A warning"]),
+        markdowns: [markdown_factory("Short markdown"), markdown_factory("x" * 70_000), markdown_factory("Another markdown")],
+        danger_id: "my_danger_id"
+      )
+
+      expect(result.length).to be <= GITHUB_MAX_COMMENT_LENGTH
+      expect(result).to include("A warning")
+      expect(result).to include("Short markdown")
+      expect(result).not_to include("Another markdown")
+      expect(result).to include("Danger found 3 markdowns with this PR. Due to GitHub's max issue comment size, 2 of 3 were omitted.")
+      expect(result).to include('data-meta="generated_by_my_danger_id"')
     end
   end
 

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "erb"
 
 require "danger/request_sources/gitlab"
@@ -51,6 +53,28 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
       env["DANGER_GITLAB_API_BASE_URL"] = "https://gitlab.example.com/api/v3"
 
       expect(subject.client.endpoint).to eq("https://gitlab.example.com/api/v3")
+    end
+  end
+
+  describe "threads" do
+    it "posts plain notes by default" do
+      expect(subject.use_threads?).to be(false)
+    end
+
+    ["true", "TRUE", "1", "yes", " true "].each do |value|
+      it "posts threads when `DANGER_GITLAB_USE_THREADS` is #{value.inspect}" do
+        env["DANGER_GITLAB_USE_THREADS"] = value
+
+        expect(subject.use_threads?).to be(true)
+      end
+    end
+
+    ["", "false", "0", "no", "truthy"].each do |value|
+      it "posts plain notes when `DANGER_GITLAB_USE_THREADS` is #{value.inspect}" do
+        env["DANGER_GITLAB_USE_THREADS"] = value
+
+        expect(subject.use_threads?).to be(false)
+      end
     end
   end
 
@@ -148,6 +172,36 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
       expect(subject.mr_json).to be_truthy
     end
 
+    describe "#mr_commits" do
+      it "returns the merge request commits" do
+        commits_stub = stub_merge_request_commits(
+          "merge_request_1_commits_response",
+          "k0nserv%2Fdanger-test",
+          1
+        )
+
+        expect(subject.mr_commits.map(&:id)).to eq(["4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7"])
+        expect(subject.mr_commits.first.author_email).to eq("john@example.com")
+        expect(commits_stub).to have_been_made.once
+      end
+
+      it "returns commits from every page" do
+        url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/commits"
+        next_url = "#{url}?page=2"
+        json_headers = { "Content-Type" => "application/json" }
+        WebMock.stub_request(:get, url).to_return(
+          body: [{ id: "first" }].to_json,
+          headers: json_headers.merge("Link" => "<#{next_url}>; rel=\"next\"")
+        )
+        WebMock.stub_request(:get, next_url).to_return(
+          body: [{ id: "second" }].to_json,
+          headers: json_headers
+        )
+
+        expect(subject.mr_commits.map(&:id)).to eq(%w(first second))
+      end
+    end
+
     it "sets its ignored_violations_from_pr" do
       subject.fetch_details
 
@@ -224,6 +278,24 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
       context "doesn't support inline comments" do
         before do
           stub_version("10.7.0")
+        end
+
+        it "creates a thread instead of a note when `DANGER_GITLAB_USE_THREADS` is set" do
+          env["DANGER_GITLAB_USE_THREADS"] = "true"
+          body = subject.generate_comment(
+            warnings: violations_factory(["Test warning"]),
+            errors: [],
+            messages: [],
+            template: "gitlab"
+          )
+          discussion = stub_request(:post, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions").with(
+            body: { body: body },
+            headers: expected_headers
+          ).to_return(status: 200, body: "", headers: {})
+
+          subject.update_pull_request!(warnings: violations_factory(["Test warning"]), errors: [], messages: [])
+
+          expect(discussion).to have_been_made
         end
 
         context "existing comment" do
@@ -317,6 +389,86 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           skip "gitlab gem older than 4.6.0" if Gem.loaded_specs["gitlab"].version < Gem::Version.new("4.6.0")
         end
 
+        context "with `DANGER_GITLAB_USE_THREADS` set" do
+          before do
+            env["DANGER_GITLAB_USE_THREADS"] = "true"
+          end
+
+          let(:discussions_url) { "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions" }
+          let(:notes_url) { "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes" }
+
+          it "creates the main comment as a thread instead of a note" do
+            body = subject.generate_comment(
+              warnings: violations_factory(["Test warning"]),
+              errors: [],
+              messages: [],
+              template: "gitlab"
+            )
+            discussion = stub_request(:post, discussions_url).with(
+              body: { body: body },
+              headers: expected_headers
+            ).to_return(status: 200, body: "", headers: {})
+
+            subject.update_pull_request!(warnings: violations_factory(["Test warning"]), errors: [], messages: [])
+
+            expect(discussion).to have_been_made
+            expect(a_request(:post, notes_url)).not_to have_been_made
+          end
+
+          context "with an existing Danger thread" do
+            before do
+              stub_merge_request_discussions(
+                "merge_request_1_discussions_thread_response",
+                "k0nserv%2Fdanger-test",
+                1
+              )
+            end
+
+            it "edits the existing thread note instead of creating a new thread" do
+              allow(subject).to receive(:random_compliment).and_return("random compliment")
+              body = subject.generate_comment(
+                warnings: violations_factory(["New Warning"]),
+                errors: [],
+                messages: [],
+                previous_violations: {
+                  warning: [],
+                  error: violations_factory(["Test error"]),
+                  message: []
+                },
+                template: "gitlab"
+              )
+              edit = stub_request(:put, "#{notes_url}/13471894").with(
+                body: { body: body },
+                headers: expected_headers
+              ).to_return(status: 200, body: "", headers: {})
+
+              subject.update_pull_request!(warnings: violations_factory(["New Warning"]), errors: [], messages: [])
+
+              expect(edit).to have_been_made
+              expect(a_request(:post, discussions_url)).not_to have_been_made
+            end
+
+            it "deletes the existing thread note and creates a new thread with --remove-previous-comments" do
+              delete = stub_request(:delete, "#{notes_url}/13471894").with(headers: expected_headers)
+              discussion = stub_request(:post, discussions_url).to_return(status: 200, body: "", headers: {})
+
+              subject.update_pull_request!(warnings: violations_factory(["New Warning"]), errors: [], messages: [], remove_previous_comments: true)
+
+              expect(delete).to have_been_made
+              expect(discussion).to have_been_made
+            end
+
+            it "deletes the existing thread note with --remove-previous-comments when there is nothing to report" do
+              delete = stub_request(:delete, "#{notes_url}/13471894").with(headers: expected_headers)
+
+              subject.update_pull_request!(warnings: [], errors: [], messages: [], remove_previous_comments: true)
+
+              expect(delete).to have_been_made
+              expect(a_request(:post, discussions_url)).not_to have_been_made
+            end
+          end
+        end
+
         it "adds new comments inline" do
           stub_merge_request_changes(
             "merge_request_1_changes_response",
@@ -395,6 +547,8 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           expect(subject.client).to receive(:update_merge_request_discussion_note).with("k0nserv/danger-test", 1, "f5fd1ab23556baa6683b4b3b36ec4455f8b500f4", 141_485_123, body: body)
           allow(subject.client).to receive(:update_merge_request_discussion_note)
           allow(subject.client).to receive(:delete_merge_request_comment)
+          # The global comment crosses out its resolved sticky error.
+          allow(subject.client).to receive(:edit_merge_request_note)
 
           subject.fetch_details
 
@@ -413,6 +567,39 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
 
           # Inline comment
           expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+
+          subject.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "crosses out resolved sticky violations if no violations are present" do
+          # The fixture's main comment has "Test error" already crossed out, make it an active sticky violation.
+          raw_response = File.read("spec/fixtures/gitlab_api/merge_request_1_discussions_response.json")
+          active_response = raw_response.sub("<del>Test error</del>", "Test error")
+          expect(active_response).not_to include("<del>")
+          discussions_url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions"
+          WebMock.stub_request(:get, discussions_url).with(headers: expected_headers).to_return(active_response)
+
+          # Inline comment
+          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+          expect(subject.client).not_to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 13_471_894)
+
+          expect(subject.client).to receive(:edit_merge_request_note).with("k0nserv/danger-test", 1, 13_471_894, %r{<del>Test error</del>})
+
+          subject.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "keeps crossed out sticky violations if they were already resolved and no violations are present" do
+          stub_merge_request_discussions(
+            "merge_request_1_discussions_response",
+            "k0nserv%2Fdanger-test",
+            1
+          )
+
+          # Inline comment
+          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+          expect(subject.client).not_to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 13_471_894)
+
+          expect(subject.client).to receive(:edit_merge_request_note).with("k0nserv/danger-test", 1, 13_471_894, %r{<del>Test error</del>})
 
           subject.update_pull_request!(warnings: [], errors: [], messages: [])
         end

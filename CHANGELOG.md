@@ -12,11 +12,97 @@
 
 <!-- Your comment below here -->
 * Use PROJECT_ID instead of PROJECT_PATH in Gitlab urls. This fixes a bug where Danger would not work with Gitlab self-hosted instances. - [@simonfelding](https://github.com/simonfelding) [#1478](https://github.com/danger/danger/pull/1478)
+* Return readable names from `git.renamed_files` for files with non-ASCII characters or quotes in their names, instead of escaped ones like `"\346\226\207.md"` - [@DaniilPak](https://github.com/DaniilPak) [#1604](https://github.com/danger/danger/pull/1604)
+* Only warn about `puts` when the Dangerfile calls it, not when the word appears in a name, string or comment - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1600](https://github.com/danger/danger/pull/1600)
+* Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)
+* Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
+* Document how to allow Danger report comments on stacked pull requests that target branches other than the default - [@dblock](https://github.com/dblock) [#1599](https://github.com/danger/danger/pull/1599)
+* Raise an error with the HTTP status when Azure DevOps returns an error while fetching pull request data, instead of crashing with `NoMethodError` - [@dblock](https://github.com/dblock) [#1577](https://github.com/danger/danger/pull/1577)
+* Explain which token variables to check when `danger pr` cannot find a GitHub pull request, instead of failing with a raw 404 - [@dblock](https://github.com/dblock) [#1580](https://github.com/danger/danger/pull/1580)
+* List GitHub, GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps in the errors of `danger pr`, `danger mr` and `danger local`, which said only GitHub was supported, and stop suggesting `DANGER_GITHUB_HOST` for other hosts - [@dblock](https://github.com/dblock) [#1583](https://github.com/danger/danger/pull/1583)
+* Cross out resolved sticky violations on GitHub and GitLab when nothing else is reported, which left the comment unchanged. The comment stays, with the violations crossed out, after everything is fixed - [@dblock](https://github.com/dblock) [#1589](https://github.com/danger/danger/pull/1589)
+* Raise an error with the HTTP status when Bitbucket Cloud fails to issue an OAuth access token or to post or delete a comment, raise when Bitbucket Server fails to post or delete a comment (except when the comment is gone or has replies), and stop printing the request when updating an Azure DevOps comment - [@dblock](https://github.com/dblock) [#1594](https://github.com/danger/danger/pull/1594)
+* Fetch the head of GitHub pull requests from forks from `refs/pull/<number>/head`, which Danger could not find on origin - [@dblock](https://github.com/dblock) [#1588](https://github.com/danger/danger/pull/1588)
+* Fetch missing commits without `--depth` in full clones, which Danger made shallow - [@dblock](https://github.com/dblock) [#1587](https://github.com/danger/danger/pull/1587)
+* Keep GitHub comments within the 65,536 character limit by sharing one length budget between all tables and markdowns, omitting markdowns that do not fit - [@dblock](https://github.com/dblock) [#1586](https://github.com/danger/danger/pull/1586)
+* Add `markdown_link` and `html_link` to the `bitbucket_cloud` plugin, which its examples used but it did not define - [@dblock](https://github.com/dblock) [#1585](https://github.com/danger/danger/pull/1585)
+* Keep smart quotes inside Dangerfile strings and comments, replacing only the ones used as Ruby quotes, and name the changed lines in the warning - [@dblock](https://github.com/dblock) [#1584](https://github.com/danger/danger/pull/1584)
+* Download `import_dangerfile(github: ...)` from GitHub when Danger runs on GitLab or another host, instead of fetching an HTML page from that host - [@dblock](https://github.com/dblock) [#1582](https://github.com/danger/danger/pull/1582)
+* Explain that `github`, `gitlab` and the other host plugins are not available with `danger dry_run` or on other hosts, instead of raising a generic undefined method error - [@dblock](https://github.com/dblock) [#1581](https://github.com/danger/danger/pull/1581)
+* Run git with an English locale even when `LC_ALL` or `LANGUAGE` is set, fixing a crash reading the `origin` URL on non-English systems - [@dblock](https://github.com/dblock) [#1579](https://github.com/danger/danger/pull/1579)
+* With `--verbose`, no longer call the methods of third-party plugins (which could run actions such as linting) or render `git.diff` while printing Dangerfile info, and show an error class instead of aborting when a method raises - [@dblock](https://github.com/dblock) [#1578](https://github.com/danger/danger/pull/1578)
+* Support arbitrarily nested GitLab subgroups when parsing a merge request URL, instead of crashing `danger mr` with a `nil` id - [@ARAYN7011](https://github.com/ARAYN7011) [#1569](https://github.com/danger/danger/issues/1569)
+* Expose `gitlab.mr_commits` to list the commits of a GitLab merge request - [@rymai](https://github.com/rymai) [#1573](https://github.com/danger/danger/pull/1573)
+* Keep a stale non-sticky GitHub inline comment only when someone replied to it, using `in_reply_to_id`, instead of when any other comment is on the same line - [@kemchenj](https://github.com/kemchenj) [#1572](https://github.com/danger/danger/pull/1572)
+* Use an Octokit client without tokens when `support_tokenless_auth` is true, fixing `danger local` without a GitHub token - [@makimoto](https://github.com/makimoto) [#1571](https://github.com/danger/danger/pull/1571)
+* Restore `ENV` after each spec and fail specs that call `exit`, so leaked command environment no longer ends the suite early with a passing status - [@dblock](https://github.com/dblock) [#1570](https://github.com/danger/danger/pull/1570)
+* Use the remote's default branch (`origin/HEAD`, falling back to `origin/master` or `origin/main`) as the base of the local diff, so `danger dry_run` and `danger staging` work in repositories that use `main`, `trunk`, or custom default branches - [@lyn1dev](https://github.com/lyn1dev) [#929](https://github.com/danger/danger/issues/929)
+* Set the GitHub commit status on the commit that CI built, not on the newest pull request commit (GitHub Actions and Buildkite) - [@JuanitoFatas](https://github.com/JuanitoFatas) [#1543](https://github.com/danger/danger/issues/1543)
+* Support `danger pr --fail-on-errors=true` for non-posting CI execution with full pull request context - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
+* Run Danger's own GitHub Actions checks and use danger-pr-comment 0.3.0's centralized PR matching and automatic-token comment posting instead of a personal access token - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
+* Default `danger init` to GitHub Actions without a personal access token when no CI is detected in a GitHub repository, including support for pull requests from forks - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
+* Detect existing CI in `danger init`, preserve existing configuration, and support non-Ruby projects with a tooling Gemfile - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
+* Fix inline-comment crashes when plugins mix string and integer line numbers for the same file - [@dblock](https://github.com/dblock) [#1566](https://github.com/danger/danger/pull/1566)
+* Resolve local `path:` imports next to the importing Dangerfile first, including inside gems, then in the working directory - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1601](https://github.com/danger/danger/pull/1601)
 <!-- Your comment above here -->
 
-## 9.4.1
+## 9.6.2
 
-* Reduce the minimum required Octokit version
+* Support git gem 6.0.0 - [@karljamoralin](https://github.com/karljamoralin) [#1560](https://github.com/danger/danger/issues/1560)
+* Allow faraday-http-cache 3.x - [@JuanitoFatas](https://github.com/JuanitoFatas) [#1553](https://github.com/danger/danger/issues/1553)
+* Support deploys from GitHub - [@orta](https://github.com/orta)
+
+## 9.6.1
+
+* Support git gem 5.0 - [@ashleyHutton](https://github.com/ashleyHutton) [#1550](https://github.com/danger/danger/pull/1550)
+
+## 9.6.0
+
+* Support ranged inline markdown comments on GitHub - [@iangmaia](https://github.com/iangmaia) [#1542](https://github.com/danger/danger/pull/1542)
+* Support `BITBUCKET_PULL_REQUEST_ID` env var for TeamCity with Bitbucket Cloud - [@vakhidbetrakhmadov](https://github.com/vakhidbetrakhmadov) [#1545](https://github.com/danger/danger/pull/1545)
+* Add `--no-gpg-sign` flag to test specs to prevent GPG signing prompts - [@numbata](https://github.com/numbata) [#1535](https://github.com/danger/danger/pull/1535)
+* Remove upper bound constraint on the git gem - [@andrewmarkle](https://github.com/andrewmarkle) [#1526](https://github.com/danger/danger/pull/1526)
+* Add "Add GitLab Merge Request support" again with fix - [@manicmaniac](https://github.com/manicmaniac) [#1522](https://github.com/danger/danger/pull/1522)
+* **Breaking** - Prevent danger pr and danger local from enforcing verbose flags - [@manicmaniac](https://github.com/manicmaniac) [#1424](https://github.com/danger/danger/pull/1424)
+* Reduce size of docker image by utilizing alpine image - [@beninabox](https://github.com/beninabox) [#1547](https://github.com/danger/danger/pull/1547)
+
+## 9.5.3
+
+* Revert "Add GitLab Merge Request support with a new `mr` command" - [@manicmaniac](https://github.com/manicmaniac) [#1521](https://github.com/danger/danger/pull/1521)
+
+## 9.5.2
+
+* Add GitLab Merge Request support with a new `mr` command - [@jtslear](https://github.com/jtslear) [#1516](https://github.com/danger/danger/pull/1516)
+* Support v4 of colored2 gem to make danger work with --enable-frozen-string-literal RUBYOPT of newer Ruby versions - [@eiskrenkov](https://github.com/eiskrenkov) [#1513](https://github.com/danger/danger/pull/1513)
+* Support ruby-git 2.x - [@manicmaniac](https://github.com/manicmaniac) [#1511](https://github.com/danger/danger/pull/1511)
+* Allow terminal-table versions through 4.x - [@murilooon](https://github.com/murilooon) [#1508](https://github.com/danger/danger/pull/1508)
+* Bump kramdown to 2.5.1 - [@manicmaniac](https://github.com/manicmaniac) [#1514](https://github.com/danger/danger/pull/1514)
+
+## 9.5.1
+
+* Update ruby version in Dockerfile to 3.2 - [@okatatuki](https://github.com/okatatuki) [#1472](https://github.com/danger/danger/pull/1472) [#1473](https://github.com/danger/danger/pull/1473)
+* Fix: git diff called by methods like `git.modified_files` may fail with error ``[!] Invalid `Dangerfile` file: git ... 'diff' '-p' 'true' '{head}'  2>&1`` - [@nagataaaas](https://github.com/nagataaaas) [#1498](https://github.com/danger/danger/pull/1498)
+* Add gems ejected from future stdlib - [@manicmaniac](https://github.com/manicmaniac) [#1499](https://github.com/danger/danger/pull/1499)
+
+## 9.5.0
+
+* Always use `LocalOnlyGitRepo` source with `dry_run` command - [@imaginaris](https://github.com/imaginaris) [#1452](https://github.com/danger/danger/pull/1452)
+* Support repository access token on Bitbucket Cloud - [@manicmaniac](https://github.com/manicmaniac) [#1481](https://github.com/danger/danger/pull/1481)
+* Update "What is Danger?" in README - [@manicmaniac](https://github.com/manicmaniac) [#1482](https://github.com/danger/danger/pull/1482)
+* Fix broken YARD documents - [@manicmaniac](https://github.com/manicmaniac) [#1484](https://github.com/danger/danger/pull/1484)
+* Add Ruby 3.3 to test matrix - [@ydah](https://github.com/ydah) [#1486](https://github.com/danger/danger/pull/1486)
+* Bump rubocop version and fix new offenses - [@ydah](https://github.com/ydah) [#1487](https://github.com/danger/danger/pull/1487)
+* Use GitHub files API with pagination for PR diff - [@timbaev](https://github.com/timbaev) [#1491](https://github.com/danger/danger/pull/1491)
+
+## 9.4.3
+
+* Add keyword arguments to MessageAggregator.aggregate for Ruby 3.X compatibility - [@dirtyhabits97](https://github.com/dirtyhabits97) [#1466](https://github.com/danger/danger/pull/1466)
+* Fix: remove stale violations when there are no new violations to report - [@iangmaia](https://github.com/iangmaia) [#1477](https://github.com/danger/danger/pull/1477)
+* Fix compatibility issue with Octokit >= 8 - [@manicmaniac](https://github.com/manicmaniac) [#1479](https://github.com/danger/danger/pull/1479)
+
+## 9.4.2
+
+* Reduce the minimum required Octokit version - [@mattr-](https://github.com/mattr-) [#1471](https://github.com/danger/danger/pull/1471)
 
 ## 9.4.1
 
@@ -68,6 +154,7 @@ Internals:
 ## 9.0.0
 
 **Breaking** - Drop support for Ruby 2.4, support Ruby 2.7+ - [@mathroule](https://github.com/mathroule) [#1378](https://github.com/danger/danger/pull/1378)
+
 * Update Octokit dependency to version 5.0. - [@mathroule](https://github.com/mathroule) [#1377](https://github.com/danger/danger/pull/1377)
 * Check pull request to Danger repo on macOS, Ubuntu and Windows - [@mathroule](https://github.com/mathroule) [#1365](https://github.com/danger/danger/pull/1381)
 * Support batch builds in AWS CodeBuild - [@ihatov08](https://github.com/ihatov08) [#1369](https://github.com/danger/danger/pull/1369)
@@ -109,7 +196,7 @@ Adds support for using GitHub auth via the ENV var `DANGER_GITHUB_BEARER_TOKEN`
 
 ## 8.4.1
 
-* Add a "`: `" separation between file_name + line_number and message for gitlab inline comments
+* Add a "`:`" separation between file_name + line_number and message for gitlab inline comments
 * Add support to pass in `DANGER_BITBUCKETSERVER_VERIFY_SSL` to toggle SSL Verification for Bitbucket Server
 * Add Bitbucket Server support for Buildkite CI. [@pahnev](https://github.com/pahnev)
 * Fixes issue where a comment is posted to Bitbucket Server even when everything is green. [@pahnev](https://github.com/pahnev)
@@ -120,7 +207,7 @@ Adds support for using GitHub auth via the ENV var `DANGER_GITHUB_BEARER_TOKEN`
 * Test with Ruby 2.7 and 3.0 on CI. - [@mataku](https://github.com/mataku)
 * Added support for custom success message using the env var `DANGER_SUCCESS_MESSAGE` - [@omarzl](https://github.com/omarzl)
 * Fix AppCenter CI source broken due to conflict with AzurePipelines - [@lucasecf](https://github.com/lucasecf)
-* Adds Xcode Cloud CI source support - [@rpassis]((https://github.com/rpassis)
+* Adds Xcode Cloud CI source support - [@rpassis]((<https://github.com/rpassis>)
 
 ## 8.3.1
 
@@ -176,7 +263,7 @@ Adds support for using GitHub auth via the ENV var `DANGER_GITHUB_BEARER_TOKEN`
 
 ## 8.0.4
 
-- Minor docs update, might also update the dockerfile
+* Minor docs update, might also update the dockerfile
 
 ## 8.0.3
 
@@ -193,6 +280,7 @@ Adds support for using GitHub auth via the ENV var `DANGER_GITHUB_BEARER_TOKEN`
 ## 8.0.0
 
 **Breaking** - Drop support for Ruby 2.3, support Ruby 2.4+ [@Kaspik](https://github.com/Kaspik) [#1225](https://github.com/danger/danger/pull/1225)
+
 * Fix github inline-comments always being struck-through. This was caused by a regression in PR [#1182](https://github.com/danger/danger/pull/1182), fixed in PR [#1208](https://github.com/danger/danger/pull/1208/) for 6.3.2 but didn't make it to 7.0.0 [@Kaspik](https://github.com/Kaspik) [#1225](https://github.com/danger/danger/pull/1225)
 
 ## 7.0.1
@@ -301,7 +389,7 @@ the account which Danger should be using for commenting.
 
 ## 6.0.6
 
-* Fixed missing Unified diff headers for `gitlab.mr_diff` due to a Gitlab API bug (See https://gitlab.com/gitlab-org/gitlab-ce/issues/53229).
+* Fixed missing Unified diff headers for `gitlab.mr_diff` due to a Gitlab API bug (See <https://gitlab.com/gitlab-org/gitlab-ce/issues/53229>).
 
 ## 6.0.5
 
@@ -350,7 +438,7 @@ the account which Danger should be using for commenting.
 
 * Fix `--new-comment` for GitLab to actually create the new comment instead of
   updating an old one. [@AlexDenisov](https://github.com/AlexDenisov)
-  Original issue: https://github.com/danger/danger/issues/1084
+  Original issue: <https://github.com/danger/danger/issues/1084>
 * Use `CI_API_V4_URL` on GitLab 11.7+ installations [@glensc], #1089
 
 ## 5.14.0
@@ -559,7 +647,6 @@ This release adds compatibility for GitLab API v4, you need to update the [dange
 * Use gitlab api v4, instead of deprecated v3 - [@sleekybadger](https://github.com/sleekybadger)
 * Add support for GitLabCI - [@sleekybadger](https://github.com/sleekybadger)
 
-
 ## 5.3.3
 
 * Add to documentation for TeamCity CI setup - [@atelic](https://github.com/atelic)
@@ -609,7 +696,6 @@ This release adds compatibility for GitLab API v4, you need to update the [dange
 * Improved DroneCI support for versions 0.4+ - [@fmartingr](https://github.com/fmartingr)
 * Made DroneCI still work with older version - [@k0nserv](https://github.com/k0nserv)
 
-
 ## 5.0.3
 
 * Automates the add GitHub release notes when we release via [chandler](https://github.com/mattbrictson/chandler) - orta
@@ -620,7 +706,6 @@ This release adds compatibility for GitLab API v4, you need to update the [dange
 
 * #787 Fixes issue with `use_ssl` for bitbucket server integration. - RishabhTayal
 * #788 Fix `diff_for_file` for added files - allewun
-
 
 ## 5.0.1
 
@@ -643,7 +728,6 @@ This release adds compatibility for GitLab API v4, you need to update the [dange
 ## 4.3.3
 
 * `danger.import_dangerfile(github:)` now supports private repositories and GitHub Enterprise - hotbott
-
 
 ## 4.3.2
 
@@ -774,7 +858,6 @@ in lock-step with the same major SemVer releases with Danger. That should be you
 ./orta
 
 ---
-
 
 ## 3.6.0
 
@@ -942,7 +1025,7 @@ in lock-step with the same major SemVer releases with Danger. That should be you
 
 [Full Changelog](https://github.com/danger/danger/compare/v3.2.1...v3.2.2)
 
-* Link to https://danger.systems/ in Bitbucket Server comments - HeEAaD
+* Link to <https://danger.systems/> in Bitbucket Server comments - HeEAaD
 * Add `markdown_link` for the Bitbucket Server plugin - HeEAaD
 * Updated Bitrise documentation about env vars - kylejm
 * Fix `html_link` for gitlab - hanneskaeufler
@@ -1254,12 +1337,12 @@ I don't like breaking backwards comparability. Sorry, for as far as I can see at
 
 * Improves wording when failing a OSS build - orta
 * Add support for org-wide Dangerfile -- KrauseFx
-  - To use this, create a repo on your GitHub organization called "danger" (or "Danger")
-  - Add a `Dangerfile` to the root of that repo.
-  - This new `Dangerfile` is ran after current repo's `Dangerfile`.
+  * To use this, create a repo on your GitHub organization called "danger" (or "Danger")
+  * Add a `Dangerfile` to the root of that repo.
+  * This new `Dangerfile` is ran after current repo's `Dangerfile`.
 
   The org `Dangerfile` will have access to all of the same plugins, and metadata.
-  For an example, see: https://github.com/Themoji/danger
+  For an example, see: <https://github.com/Themoji/danger>
 * Breaking: `import_url` does not append `.rb` to your url anymore. - KrauseFx
 * Minor core documentation updates - orta
 * `danger plugin lint` now says it's failed when it's failed, not when it succeeds - orta
@@ -1279,17 +1362,17 @@ I don't like breaking backwards comparability. Sorry, for as far as I can see at
 [Full Changelog](https://github.com/danger/danger/compare/v0.8.5...v0.9.0)
 
 * `danger plugin` is removed in favor of `danger plugins` - dbgrandi/orta
-  - `danger plugin lint` is now `danger plugins lint`
-  - `danger plugin readme` is now `danger plugins readme`
+  * `danger plugin lint` is now `danger plugins lint`
+  * `danger plugin readme` is now `danger plugins readme`
 * use `claide-plugins` gem to provide plugin management - dbgrandi
-  - extends `claide-plugins` gem with list, search, create commands
-  - `list` is the default command for `danger plugins`
-  - `list` shows all plugins
-  - `search` let's you search with a regexp
-  - `create` uses https://github.com/danger/danger-plugin-template to bootstrap a new danger plugin
+  * extends `claide-plugins` gem with list, search, create commands
+  * `list` is the default command for `danger plugins`
+  * `list` shows all plugins
+  * `search` let's you search with a regexp
+  * `create` uses <https://github.com/danger/danger-plugin-template> to bootstrap a new danger plugin
 * Warn users not to store GitHub tokens in the repository -- dantoml
 * Crash on load fix for `danger plugins readme` -- orta
-* Add support for Surf CI (https://github.com/surf-build/surf) -- paulcbetts
+* Add support for Surf CI (<https://github.com/surf-build/surf>) -- paulcbetts
 * `danger plugins lint` contains more information - orta
 * Make link instructions in onboarding OS aware -- K0nserv
 
@@ -1297,7 +1380,7 @@ I don't like breaking backwards comparability. Sorry, for as far as I can see at
 
 [Full Changelog](https://github.com/danger/danger/compare/v0.8.4...v0.8.5)
 
-* Converts the message link to be http://danger.systems - orta
+* Converts the message link to be <http://danger.systems> - orta
 * Fix `danger lib lint` with no params not finding the plugin paths - orta
 * Converts `""` usage to `''` where possible -- dantoml
 * More documentation params are exposed to the linter - orta
@@ -1311,9 +1394,9 @@ I don't like breaking backwards comparability. Sorry, for as far as I can see at
 
 * Initial work on `danger plugin lint` command - orta
 * `danger plugin lint` can run with either:
-  - a list of file paths
-  - a list of gems
-  - no arguments, which will parse `lib/**/**/*` to lint your local plugins
+  * a list of file paths
+  * a list of gems
+  * no arguments, which will parse `lib/**/**/*` to lint your local plugins
 * Moved new plugin to `danger plugin new` - orta
 * Added `api` to the DSL, which is a shortcut to the active `Octokit::Client` - orta
 * Renamed `branch_for_merge` to `branch_for_base` and also added `branch_for_head` - orta

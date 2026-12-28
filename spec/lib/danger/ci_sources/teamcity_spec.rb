@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/ci_source/teamcity"
 
 RSpec.describe Danger::TeamCity do
@@ -189,6 +191,21 @@ RSpec.describe Danger::TeamCity do
 
       it "sets the pull_request_id" do
         expect(source.pull_request_id).to eq(42)
+      end
+
+      context "when BITBUCKET_PULL_REQUEST_ID is set" do
+        before do
+          valid_env["BITBUCKET_PULL_REQUEST_ID"] = "123"
+        end
+
+        it "uses the pull_request_id from the environment" do
+          expect(source.pull_request_id).to eq(123)
+        end
+
+        it "does not call the Bitbucket API" do
+          source
+          expect(Danger::RequestSources::BitbucketCloudAPI).not_to have_received(:new)
+        end
       end
 
       context "unable to find pull request id" do

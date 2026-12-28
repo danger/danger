@@ -19,7 +19,7 @@ module Danger
 
         self.host = environment["DANGER_VSTS_HOST"]
         if self.host && !(self.host.include? "http://") && !(self.host.include? "https://")
-          self.host = "https://" + self.host
+          self.host = "https://#{self.host}"
         end
 
         self.pr_api_endpoint = "#{host}/_apis/git/repositories/#{slug}/pullRequests/#{pull_request_id}"
@@ -35,7 +35,7 @@ module Danger
       def inspect
         inspected = super
 
-        inspected.gsub!(@token, "********") if @token
+        inspected = inspected.gsub(@token, "********") if @token
 
         inspected
       end
@@ -130,6 +130,8 @@ module Danger
         res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: use_ssl) do |http|
           http.request(req)
         end
+        raise "Error fetching #{uri}: #{res.code} (#{res.message}) - #{res.body}" unless res.kind_of?(Net::HTTPSuccess)
+
         JSON.parse(res.body, symbolize_names: true)
       end
 
@@ -150,9 +152,6 @@ module Danger
       end
 
       def patch(uri, body)
-        puts uri
-        puts body
-
         req = Net::HTTP::Patch.new(uri.request_uri, { "Content-Type" => "application/json", "Authorization" => "Basic #{@token}" })
         req.body = body
 

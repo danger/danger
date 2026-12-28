@@ -1,0 +1,26 @@
+HTTP/1.1 200 OK
+date: Tue, 26 Oct 2021 08:59:05 GMT
+content-type: application/json
+x-page: 1
+x-per-page: 20
+x-total: 1
+x-total-pages: 1
+
+[
+    {
+        "id": "4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7",
+        "short_id": "4ec55c9f",
+        "created_at": "2021-10-26T08:57:40.000Z",
+        "parent_ids": [],
+        "title": "Update engineering productivity handbook references",
+        "message": "Update engineering productivity handbook references\n",
+        "author_name": "John Doe",
+        "author_email": "john@example.com",
+        "authored_date": "2021-10-25T19:44:54.000Z",
+        "committer_name": "Jane Doe",
+        "committer_email": "jane@example.com",
+        "committed_date": "2021-10-26T08:57:40.000Z",
+        "trailers": {},
+        "web_url": "https://gitlab.com/k0nserv/danger-test/-/commit/4ec55c9f8b89ca514fcbaf1abe2d76ca928c61e7"
+    }
+]

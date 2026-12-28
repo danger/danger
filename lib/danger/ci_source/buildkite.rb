@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # https://buildkite.com/docs/agent/osx
 # https://buildkite.com/docs/guides/environment-variables
 require "danger/request_sources/github/github"
@@ -7,7 +9,7 @@ module Danger
   # ### CI Setup
   #
   # With BuildKite you run the server yourself, so you will want to run  it as a part of your build process.
-  # It is common to have build steps, so we would recommend adding this to your scrip:
+  # It is common to have build steps, so we would recommend adding this to your script:
   #
   #  ```shell
   #   echo "--- Running Danger"
@@ -42,6 +44,10 @@ module Danger
 
       repo_matches = self.repo_url.match(%r{([/:])([^/]+/[^/]+?)(\.git$|$)})
       self.repo_slug = repo_matches[2] unless repo_matches.nil?
+
+      sha = env["BUILDKITE_PULL_REQUEST_HEAD_COMMIT"].to_s
+      sha = env["BUILDKITE_COMMIT"].to_s if sha.empty?
+      self.commit_sha = sha if sha.match?(/\A\h{40}(\h{24})?\z/)
     end
 
     def supported_request_sources

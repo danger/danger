@@ -14,7 +14,7 @@ module Danger
         self.host = environment["DANGER_BITBUCKETSERVER_HOST"]
         self.verify_ssl = environment["DANGER_BITBUCKETSERVER_VERIFY_SSL"] != "false"
         if self.host && !(self.host.include? "http://") && !(self.host.include? "https://")
-          self.host = "https://" + self.host
+          self.host = "https://#{self.host}"
         end
         self.key = slug
         self.project = project
@@ -24,7 +24,7 @@ module Danger
       def inspect
         inspected = super
 
-        inspected.gsub!(@password, "********") if @password
+        inspected = inspected.gsub(@password, "********") if @password
 
         inspected
       end
@@ -81,6 +81,11 @@ module Danger
         res = http(uri).start do |http|
           http.request(req)
         end
+
+        unless res.kind_of?(Net::HTTPSuccess)
+          raise "Error fetching #{uri} from Bitbucket Server: #{res.code} (#{res.message}) - #{res.body}"
+        end
+
         JSON.parse(res.body, symbolize_names: true)
       end
 
@@ -97,15 +102,27 @@ module Danger
         case res
         when Net::HTTPClientError, Net::HTTPServerError
           # HTTP 4xx - 5xx
-          abort "\nError posting comment to Bitbucket Server: #{res.code} (#{res.message}) - #{res.body}\n\n"
+          raise "Error posting to #{uri} on Bitbucket Server: #{res.code} (#{res.message}) - #{res.body}"
         end
       end
 
       def delete(uri)
         req = Net::HTTP::Delete.new(uri.request_uri, { "Content-Type" => "application/json" })
         req.basic_auth @username, @password
-        http(uri).start do |http|
+        res = http(uri).start do |http|
           http.request(req)
+        end
+
+        # show error to the user when Bitbucket Server returned an error
+        case res
+        when Net::HTTPNotFound
+          # The comment is already gone, e.g. when two Danger runs overlap.
+        when Net::HTTPConflict
+          # The comment has replies or was edited, so leave it. A new comment is posted anyway.
+          warn "Could not delete an old Danger comment on Bitbucket Server: #{res.code} (#{res.message})"
+        when Net::HTTPClientError, Net::HTTPServerError
+          # HTTP 4xx - 5xx
+          raise "Error deleting comment on Bitbucket Server: #{res.code} (#{res.message}) - #{res.body}"
         end
       end
 

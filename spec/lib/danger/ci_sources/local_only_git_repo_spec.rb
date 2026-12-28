@@ -1,20 +1,22 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 require "danger/ci_source/local_only_git_repo"
 
 RSpec.describe Danger::LocalOnlyGitRepo do
-  def run_in_repo
+  def run_in_repo(default_branch = "master")
     Dir.mktmpdir do |dir|
       Dir.chdir dir do
-        `git init -b master`
+        `git init -b #{default_branch}`
         `git remote add origin .`
-        File.open(dir + "/file1", "w") {}
+        File.open("#{dir}/file1", "w") {}
         `git add .`
-        `git commit -m "adding file1"`
+        `git commit --no-gpg-sign -m "adding file1"`
         `git fetch`
         `git checkout -b feature_branch`
-        File.open(dir + "/file2", "w") {}
+        File.open("#{dir}/file2", "w") {}
         `git add .`
-        `git commit -m "adding file2"`
+        `git commit --no-gpg-sign -m "adding file2"`
 
         yield
       end
@@ -52,6 +54,30 @@ RSpec.describe Danger::LocalOnlyGitRepo do
   describe "#new" do
     it "sets base_commit" do
       run_in_repo do
+        expect(source(valid_env).base_commit).to eq("origin/master")
+      end
+    end
+
+    it "uses origin/HEAD when set to a custom default branch" do
+      run_in_repo("trunk") do
+        `git remote set-head origin trunk`
+
+        expect(source(valid_env).base_commit).to eq("origin/trunk")
+      end
+    end
+
+    it "falls back to origin/main when origin/master does not exist" do
+      run_in_repo("main") do
+        expect(source(valid_env).base_commit).to eq("origin/main")
+      end
+    end
+
+    it "prefers origin/master when both origin/master and origin/main exist" do
+      run_in_repo do
+        `git branch main`
+        `git push origin main`
+        `git fetch`
+
         expect(source(valid_env).base_commit).to eq("origin/master")
       end
     end

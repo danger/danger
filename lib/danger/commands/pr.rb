@@ -1,21 +1,23 @@
+# frozen_string_literal: true
+
 require "danger/commands/local_helpers/http_cache"
 require "danger/commands/local_helpers/pry_setup"
 require "faraday/http_cache"
 require "fileutils"
 require "octokit"
 require "tmpdir"
-require "no_proxy_fix"
 
 module Danger
   class PR < Runner
-    self.summary = "Run the Dangerfile locally against Pull Requests (works with forks, too). Does not post to the PR. Usage: danger pr <URL>".freeze
-    self.command = "pr".freeze
+    self.summary = "Run the Dangerfile locally against Pull Requests (works with forks, too). Does not post to the PR. Usage: danger pr <URL>"
+    self.command = "pr"
 
     def self.options
       [
         ["--clear-http-cache", "Clear the local http cache before running Danger locally."],
         ["--pry", "Drop into a Pry shell after evaluating the Dangerfile."],
         ["--dangerfile=<path/to/dangerfile>", "The location of your Dangerfile"],
+        ["--fail-on-errors=<true|false>", "Exit with status 1 if the Dangerfile reports errors."],
         ["--verify-ssl", "Verify SSL in Octokit"]
       ]
     end
@@ -60,7 +62,7 @@ module Danger
       env = EnvironmentManager.new(ENV, cork)
       dm = Dangerfile.new(env, cork)
 
-      LocalSetup.new(dm, cork).setup(verbose: verbose) do
+      failed = LocalSetup.new(dm, cork).setup(verbose: verbose) do
         dm.run(
           Danger::EnvironmentManager.danger_base_branch,
           Danger::EnvironmentManager.danger_head_branch,
@@ -71,6 +73,7 @@ module Danger
           false
         )
       end
+      exit(1) if @fail_on_errors.to_s == "true" && failed
     end
 
     private

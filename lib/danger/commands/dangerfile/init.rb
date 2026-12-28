@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/danger_core/dangerfile_generator"
 
 # Mainly so we can have a nice structure for commands
@@ -24,7 +26,7 @@ module Danger
     def run
       content = DangerfileGenerator.create_dangerfile(".", cork)
       File.write("Dangerfile", content)
-      cork.puts "Created" + "./Dangerfile".green
+      cork.puts "Created#{'./Dangerfile'.green}"
     end
   end
 end

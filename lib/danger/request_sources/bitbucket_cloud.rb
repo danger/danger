@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/helpers/comments_helper"
 require "danger/request_sources/bitbucket_cloud_api"
 require "danger/danger_core/message_group"
@@ -9,15 +11,22 @@ module Danger
       attr_accessor :pr_json
 
       def self.env_vars
-        [
-          "DANGER_BITBUCKETCLOUD_USERNAME",
-          "DANGER_BITBUCKETCLOUD_UUID",
-          "DANGER_BITBUCKETCLOUD_PASSWORD"
-        ]
+        ["DANGER_BITBUCKETCLOUD_UUID"]
       end
 
+      # While it says "optional", one of these is required to run Danger on Bitbucket Cloud.
+      #
+      # - Both `DANGER_BITBUCKETCLOUD_OAUTH_KEY` and `DANGER_BITBUCKETCLOUD_OAUTH_SECRET`
+      # - Both `DANGER_BITBUCKETCLOUD_USERNAME` and `DANGER_BITBUCKETCLOUD_PASSWORD`
+      # - `DANGER_BITBUCKETCLOUD_REPO_ACCESSTOKEN`
       def self.optional_env_vars
-        ["DANGER_BITBUCKETCLOUD_OAUTH_KEY", "DANGER_BITBUCKETCLOUD_OAUTH_SECRET"]
+        [
+          "DANGER_BITBUCKETCLOUD_OAUTH_KEY",
+          "DANGER_BITBUCKETCLOUD_OAUTH_SECRET",
+          "DANGER_BITBUCKETCLOUD_REPO_ACCESSTOKEN",
+          "DANGER_BITBUCKETCLOUD_USERNAME",
+          "DANGER_BITBUCKETCLOUD_PASSWORD"
+        ]
       end
 
       def initialize(ci_source, environment)
@@ -75,7 +84,7 @@ module Danger
         messages = update_inline_comments_for_kind!(:messages, messages, danger_id: danger_id)
         markdowns = update_inline_comments_for_kind!(:markdowns, markdowns, danger_id: danger_id)
 
-        has_comments = (warnings.count.positive? || errors.count.positive? || messages.count.positive? || markdowns.count.positive?)
+        has_comments = warnings.count.positive? || errors.count.positive? || messages.count.positive? || markdowns.count.positive?
         if has_comments
           comment = generate_description(warnings: warnings, errors: errors, template: "bitbucket_server")
           comment += "\n\n"
@@ -127,9 +136,14 @@ module Danger
           body = generate_message_group_comment(message_group: message_group,
                                                 danger_id: danger_id,
                                                 template: "bitbucket_server_message_group")
-          @api.post_comment(body,
-                            file: message_group.file,
-                            line: message_group.line)
+          begin
+            @api.post_comment(body,
+                              file: message_group.file,
+                              line: message_group.line)
+          rescue StandardError => e
+            # e.g. a line outside the diff, keep going so the other groups are still posted
+            warn "Could not post an inline comment on #{message_group.file}:#{message_group.line} (#{e.message})"
+          end
         end
       end
 
@@ -151,7 +165,13 @@ module Danger
                                                 template: "bitbucket_server")
           end
 
-          @api.post_comment(body, file: message.file, line: message.line)
+          begin
+            @api.post_comment(body, file: message.file, line: message.line)
+          rescue StandardError => e
+            # e.g. a line outside the diff, keep the violation so it moves into the main comment
+            warn "Could not post an inline comment on #{message.file}:#{message.line} (#{e.message}), adding it to the main comment instead."
+            next false
+          end
 
           true
         end

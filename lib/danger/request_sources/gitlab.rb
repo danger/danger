@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "uri"
 require "danger/helpers/comments_helper"
 require "danger/helpers/comment"
@@ -17,7 +19,7 @@ module Danger
       end
 
       def self.optional_env_vars
-        ["DANGER_GITLAB_HOST", "DANGER_GITLAB_API_BASE_URL"]
+        ["DANGER_GITLAB_HOST", "DANGER_GITLAB_API_BASE_URL", "DANGER_GITLAB_USE_THREADS"]
       end
 
       def initialize(ci_source, environment)
@@ -26,6 +28,13 @@ module Danger
         @endpoint = environment["DANGER_GITLAB_API_BASE_URL"] || environment.fetch("CI_API_V4_URL", "https://gitlab.com/api/v4")
         @host = environment.fetch("DANGER_GITLAB_HOST", URI.parse(endpoint).host) || "gitlab.com"
         @token = environment["DANGER_GITLAB_API_TOKEN"]
+        @use_threads = environment.fetch("DANGER_GITLAB_USE_THREADS", "").danger_truthy?
+      end
+
+      # Whether the main Danger comment is posted as a resolvable thread (discussion) instead of a plain note,
+      # enabled with `DANGER_GITLAB_USE_THREADS=true`.
+      def use_threads?
+        @use_threads
       end
 
       def client
@@ -71,18 +80,16 @@ module Danger
       def mr_comments
         # @raw_comments contains what we got back from the server.
         # @comments contains Comment objects (that have less information)
-        @comments ||= if supports_inline_comments
-                        @raw_comments = mr_discussions
-                          .auto_paginate
-                          .flat_map { |discussion| discussion.notes.map { |note| note.to_h.merge({ "discussion_id" => discussion.id }) } }
-                        @raw_comments
-                          .map { |comment| Comment.from_gitlab(comment) }
-                      else
-                        @raw_comments = client.merge_request_comments(ci_source.repo_slug, ci_source.pull_request_id, per_page: 100)
-                          .auto_paginate
-                        @raw_comments
-                          .map { |comment| Comment.from_gitlab(comment) }
-                      end
+        if supports_inline_comments
+          @raw_comments = mr_discussions
+            .auto_paginate
+            .flat_map { |discussion| discussion.notes.map { |note| note.to_h.merge({ "discussion_id" => discussion.id }) } }
+        else
+          @raw_comments = client.merge_request_comments(ci_source.repo_slug, ci_source.pull_request_id, per_page: 100)
+            .auto_paginate
+        end
+        @comments ||= @raw_comments
+          .map { |comment| Comment.from_gitlab(comment) }
       end
 
       def mr_discussions
@@ -112,6 +119,11 @@ module Danger
 
       def mr_changes
         @mr_changes ||= client.merge_request_changes(ci_source.repo_slug, ci_source.pull_request_id)
+      end
+
+      def mr_commits
+        @mr_commits ||= client.merge_request_commits(ci_source.repo_slug, ci_source.pull_request_id)
+          .auto_paginate
       end
 
       def mr_closes_issues
@@ -208,20 +220,19 @@ module Danger
           delete_old_comments!(danger_id: danger_id)
         end
 
-        # If there are still violations to show
-        if main_violations_sum.any?
+        # If there are still violations to show, or sticky violations to show as resolved
+        if main_violations_sum.any? || previous_violations.any?
           body = generate_comment(**{
             template: "gitlab",
             danger_id: danger_id,
             previous_violations: previous_violations
           }.merge(main_violations))
 
-          comment_result =
-            if should_create_new_comment
-              client.create_merge_request_note(ci_source.repo_slug, ci_source.pull_request_id, body)
-            else
-              client.edit_merge_request_note(ci_source.repo_slug, ci_source.pull_request_id, last_comment.id, body)
-            end
+          if should_create_new_comment
+            create_main_comment!(body)
+          else
+            client.edit_merge_request_note(ci_source.repo_slug, ci_source.pull_request_id, last_comment.id, body)
+          end
         end
       end
 
@@ -250,9 +261,7 @@ module Danger
                                   template: "gitlab")
 
           if editable_comments.empty? or should_create_new_comment
-            client.create_merge_request_comment(
-              ci_source.repo_slug, ci_source.pull_request_id, body
-            )
+            create_main_comment!(body)
           else
             original_id = editable_comments.first.id
             client.edit_merge_request_comment(
@@ -262,6 +271,17 @@ module Danger
               { body: body }
             )
           end
+        end
+      end
+
+      # Posts the main (non-inline) Danger comment, as a thread when `DANGER_GITLAB_USE_THREADS` is set.
+      # A thread note is listed with the merge request notes and discussions, so later runs find it
+      # and edit or delete it by its note id like a plain note.
+      def create_main_comment!(body)
+        if use_threads?
+          client.create_merge_request_discussion(ci_source.repo_slug, ci_source.pull_request_id, body: body)
+        else
+          client.create_merge_request_note(ci_source.repo_slug, ci_source.pull_request_id, body)
         end
       end
 
@@ -304,7 +324,7 @@ module Danger
 
       # @return [String] A URL to the specific file, ready to be downloaded
       def file_url(organisation: nil, repository: nil, ref: nil, branch: nil, path: nil)
-        ref ||= (branch || "master")
+        ref ||= branch || "master"
         # According to GitLab Repositories API docs path and id(slug) should be encoded.
         path = URI.encode_www_form_component(path)
         repository = URI.encode_www_form_component(repository)
@@ -395,7 +415,7 @@ module Danger
         is_markdown_content = kind == :markdown
         emoji = { warning: "warning", error: "no_entry_sign", message: "book" }[kind]
 
-        messages.reject do |m|
+        messages.reject do |m| # rubocop:todo Metrics/BlockLength
           next false unless m.file && m.line
           # Reject if it's out of range and in dismiss mode
           next true if dismiss_out_of_range_messages_for(kind) && is_out_of_range(mr_changes.changes, m)

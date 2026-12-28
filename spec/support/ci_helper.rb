@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # rubocop:disable Metrics/ModuleLength
 
 module Danger
@@ -140,6 +142,14 @@ module Danger
       def with_localgitrepo_setup
         system_env = {
           "DANGER_USE_LOCAL_GIT" => "true"
+        }
+
+        yield(system_env)
+      end
+
+      def with_localonlygitrepo_setup
+        system_env = {
+          "DANGER_USE_LOCAL_ONLY_GIT" => "true"
         }
 
         yield(system_env)

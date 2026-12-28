@@ -1,6 +1,20 @@
+# frozen_string_literal: true
+
 require "danger/request_sources/bitbucket_server_api"
 
 RSpec.describe Danger::RequestSources::BitbucketServerAPI, host: :bitbucket_server do
+  describe "#fetch_pr_json" do
+    it "raises a clear error with the HTTP status and body when the request fails" do
+      api = described_class.new("danger", "danger", 1, stub_env)
+      stub_request(:get, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1").
+        to_return(status: 401, body: '{"errors":[{"message":"Authentication failed"}]}')
+
+      expect { api.fetch_pr_json }.to raise_error(
+        RuntimeError, %r{Error fetching .*pull-requests/1 from Bitbucket Server: 401 .*Authentication failed}
+      )
+    end
+  end
+
   describe "#inspect" do
     it "masks password on inspect" do
       allow(ENV).to receive(:[]).with("ENVDANGER_BITBUCKETSERVER_PASSWORD") { "supertopsecret" }
@@ -42,6 +56,40 @@ RSpec.describe Danger::RequestSources::BitbucketServerAPI, host: :bitbucket_serv
       changesetId = "04dede05fb802bf1e6c69782ae98592d29c03b80"
       response = api.update_pr_build_status("SUCCESSFUL", changesetId, "build_job_link", "description")
       expect(response).to eq(nil)
+    end
+  end
+
+  describe "#post_comment" do
+    it "raises an error naming the URL and the HTTP status when Bitbucket Server returns an error" do
+      stub_request(:post, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments").
+        to_return(status: 500, body: "Boom")
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.post_comment("Hello") }.to raise_error(RuntimeError, %r{Error posting to .*pull-requests/1/comments on Bitbucket Server: 500 .*Boom})
+    end
+  end
+
+  describe "#delete_comment" do
+    it "raises an error with the HTTP status when Bitbucket Server returns an error" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 403, body: '{"errors":[{"message":"Forbidden"}]}')
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.to raise_error(RuntimeError, /Error deleting comment on Bitbucket Server: 403 .*Forbidden/)
+    end
+
+    it "warns and does not raise when the comment has replies or was edited" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 409, body: '{"errors":[{"message":"Comment was modified"}]}')
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.to output(/Could not delete an old Danger comment on Bitbucket Server: 409/).to_stderr
+    end
+  end
+
+  describe "#delete_comment when the comment is already gone" do
+    it "does not raise an error" do
+      stub_request(:delete, "https://stash.example.com/rest/api/1.0/projects/danger/repos/danger/pull-requests/1/comments/42?version=3").
+        to_return(status: 404, body: "")
+      api = described_class.new("danger", "danger", 1, stub_env)
+      expect { api.delete_comment(42, 3) }.not_to raise_error
     end
   end
 

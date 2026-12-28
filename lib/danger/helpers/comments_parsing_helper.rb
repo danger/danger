@@ -1,7 +1,9 @@
+# frozen_string_literal: true
+
 module Danger
   module Helpers
     module CommentsParsingHelper
-      # !@group Extension points
+      # @!group Extension points
       # Produces a message-like from a row in a comment table
       #
       # @param [String] row
@@ -11,6 +13,8 @@ module Danger
       def parse_message_from_row(row)
         Violation.new(row, true)
       end
+
+      # @endgroup
 
       def parse_tables_from_comment(comment)
         comment.split("</table>")
@@ -41,11 +45,12 @@ module Danger
       end
 
       def table_kind_from_title(title)
-        if title =~ /error/i
+        case title
+        when /error/i
           :error
-        elsif title =~ /warning/i
+        when /warning/i
           :warning
-        elsif title =~ /message/i
+        when /message/i
           :message
         end
       end

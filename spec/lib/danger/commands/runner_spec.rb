@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/commands/runner"
 require "danger/danger_core/executor"
 
@@ -16,7 +18,7 @@ RSpec.describe Danger::Runner do
   end
 
   context "default options" do
-    it "sets instance variables accrodingly" do
+    it "sets instance variables accordingly" do
       argv = CLAide::ARGV.new([])
 
       runner = described_class.new(argv)

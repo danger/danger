@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/version"
 require "danger/danger_core/dangerfile"
 require "danger/danger_core/environment_manager"
@@ -13,12 +15,12 @@ require "terminal-table"
 require "cork"
 
 # Import all the Sources (CI, Request and SCM)
-Dir[File.expand_path("danger/*source/*.rb", File.dirname(__FILE__))].each do |file|
+Dir[File.expand_path("danger/*source/*.rb", File.dirname(__FILE__))].sort.each do |file|
   require file
 end
 
 module Danger
-  GEM_NAME = "danger".freeze
+  GEM_NAME = "danger"
 
   # @return [String] The path to the local gem directory
   def self.gem_path

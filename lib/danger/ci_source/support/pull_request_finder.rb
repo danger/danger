@@ -10,7 +10,7 @@ module Danger
       @specific_pull_request_id = specific_pull_request_id
       @git_logs = git_logs
       @repo_slug = repo_slug
-      @remote = to_boolean(remote)
+      @remote = remote.to_s.danger_truthy?
       @remote_url = remote_url
     end
 
@@ -23,10 +23,6 @@ module Danger
     private
 
     attr_reader :specific_pull_request_id, :git_logs, :repo_slug, :remote, :remote_url
-
-    def to_boolean(maybe_string)
-      ["true", "1", "yes", "y", true].include?(maybe_string)
-    end
 
     def raise_pull_request_not_found!(_pull_request)
       if specific_pull_request_id.empty?
@@ -81,6 +77,12 @@ module Danger
           remote_pull_request.head.sha,
           remote_pull_request.base.sha
         )
+      when :gitlab
+        RemotePullRequest.new(
+          remote_pull_request.iid.to_s,
+          remote_pull_request.diff_refs.head_sha,
+          remote_pull_request.diff_refs.base_sha
+        )
       when :vsts
         RemotePullRequest.new(
           remote_pull_request[:pullRequestId].to_s,
@@ -93,7 +95,22 @@ module Danger
     end
 
     def find_remote_pull_request(env)
+      scm_provider = find_scm_provider(remote_url)
+
+      if scm_provider == :gitlab
+        client(env).merge_request(repo_slug, specific_pull_request_id)
+      elsif scm_provider == :github
+        find_remote_github_pull_request(env)
+      else
+        client(env).pull_request(repo_slug, specific_pull_request_id)
+      end
+    end
+
+    def find_remote_github_pull_request(env)
       client(env).pull_request(repo_slug, specific_pull_request_id)
+    rescue Octokit::NotFound
+      raise "Pull request #{specific_pull_request_id} was not found in #{repo_slug} at #{api_url}. " \
+            "If the repository is private, make sure the token in DANGER_GITHUB_API_TOKEN or DANGER_GITHUB_BEARER_TOKEN has access to it."
     end
 
     def both_present?
@@ -138,50 +155,77 @@ module Danger
 
       case scm_provider
       when :bitbucket_cloud
-        require "danger/request_sources/bitbucket_cloud_api"
-        branch_name = ENV["DANGER_BITBUCKET_TARGET_BRANCH"] # Optional env variable (specifying the target branch) to help find the PR.
-        RequestSources::BitbucketCloudAPI.new(repo_slug, specific_pull_request_id, branch_name, env)
-
+        bitbucket_cloud_client(env)
       when :bitbucket_server
-        require "danger/request_sources/bitbucket_server_api"
-        project, slug = repo_slug.split("/")
-        RequestSources::BitbucketServerAPI.new(project, slug, specific_pull_request_id, env)
-
+        bitbucket_server_client(env)
       when :vsts
-        require "danger/request_sources/vsts_api"
-        RequestSources::VSTSAPI.new(repo_slug, specific_pull_request_id, env)
-
+        vsts_client(env)
+      when :gitlab
+        gitlab_client(env)
       when :github
-        require "octokit"
-        access_token = ENV["DANGER_GITHUB_API_TOKEN"]
-        bearer_token = ENV["DANGER_GITHUB_BEARER_TOKEN"]
-        if bearer_token && !bearer_token.empty?
-          Octokit::Client.new(bearer_token: bearer_token, api_endpoint: api_url)
-        elsif access_token && !access_token.empty?
-          Octokit::Client.new(access_token: access_token, api_endpoint: api_url)
-        else
-          raise "No API token given, please provide one using `DANGER_GITHUB_API_TOKEN` or `DANGER_GITHUB_BEARER_TOKEN`"
-        end
+        github_client(env)
       else
         raise "SCM provider not supported: #{scm_provider}"
       end
     end
 
+    def bitbucket_cloud_client(env)
+      require "danger/request_sources/bitbucket_cloud_api"
+      branch_name = ENV["DANGER_BITBUCKET_TARGET_BRANCH"] # Optional env variable (specifying the target branch) to help find the PR.
+      RequestSources::BitbucketCloudAPI.new(repo_slug, specific_pull_request_id, branch_name, env)
+    end
+
+    def bitbucket_server_client(env)
+      require "danger/request_sources/bitbucket_server_api"
+      project, slug = repo_slug.split("/")
+      RequestSources::BitbucketServerAPI.new(project, slug, specific_pull_request_id, env)
+    end
+
+    def vsts_client(env)
+      require "danger/request_sources/vsts_api"
+      RequestSources::VSTSAPI.new(repo_slug, specific_pull_request_id, env)
+    end
+
+    def gitlab_client(env)
+      require "gitlab"
+      token = env&.fetch("DANGER_GITLAB_API_TOKEN", nil) || ENV["DANGER_GITLAB_API_TOKEN"]
+      if token && !token.empty?
+        endpoint = env&.fetch("DANGER_GITLAB_API_BASE_URL", nil) || env&.fetch("CI_API_V4_URL", nil) || ENV["DANGER_GITLAB_API_BASE_URL"] || ENV.fetch("CI_API_V4_URL", "https://gitlab.com/api/v4")
+        Gitlab.client(endpoint: endpoint, private_token: token)
+      else
+        raise "No API token given, please provide one using `DANGER_GITLAB_API_TOKEN`"
+      end
+    end
+
+    def github_client(env)
+      require "octokit"
+      access_token = env&.fetch("DANGER_GITHUB_API_TOKEN", nil) || ENV["DANGER_GITHUB_API_TOKEN"]
+      bearer_token = env&.fetch("DANGER_GITHUB_BEARER_TOKEN", nil) || ENV["DANGER_GITHUB_BEARER_TOKEN"]
+      if bearer_token && !bearer_token.empty?
+        Octokit::Client.new(bearer_token: bearer_token, api_endpoint: api_url)
+      elsif access_token && !access_token.empty?
+        Octokit::Client.new(access_token: access_token, api_endpoint: api_url)
+      else
+        raise "No API token given, please provide one using `DANGER_GITHUB_API_TOKEN` or `DANGER_GITHUB_BEARER_TOKEN`"
+      end
+    end
+
     def api_url
       ENV.fetch("DANGER_GITHUB_API_HOST") do
-        ENV.fetch("DANGER_GITHUB_API_BASE_URL") do
-          "https://api.github.com/"
-        end
+        ENV.fetch("DANGER_GITHUB_API_BASE_URL", "https://api.github.com/")
       end
     end
 
     def find_scm_provider(remote_url)
-      if remote_url =~ %r{/bitbucket.org/}
+      case remote_url
+      when %r{/bitbucket.org/}
         :bitbucket_cloud
-      elsif remote_url =~ %r{/pull-requests/}
+      when %r{/pull-requests/}
         :bitbucket_server
-      elsif remote_url =~ /\.visualstudio\.com/i || remote_url =~ /dev\.azure\.com/i
+      when /\.visualstudio\.com/i, /dev\.azure\.com/i
         :vsts
+      when /gitlab\.com/, %r{-/merge_requests/}
+        :gitlab
       else
         :github
       end

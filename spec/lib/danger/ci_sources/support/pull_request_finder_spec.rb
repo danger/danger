@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/ci_source/support/pull_request_finder"
 
 RSpec.describe Danger::PullRequestFinder do
@@ -103,6 +105,16 @@ RSpec.describe Danger::PullRequestFinder do
         expect(result.pull_request_id).to eq "518"
         expect(result.head).to eq "pr 518 head commit sha1"
         expect(result.base).to eq "pr 518 base commit sha1"
+      end
+
+      it "explains which tokens to check when the Pull Request is not found" do
+        client = double("Octokit::Client")
+        allow(Octokit::Client).to receive(:new) { client }
+        allow(client).to receive(:pull_request).with("danger/danger", "518").and_raise(Octokit::NotFound)
+
+        expect do
+          finder(pull_request_id: "518", logs: "not important here", remote: "true").call
+        end.to raise_error(RuntimeError, %r{Pull request 518 was not found in danger/danger at https://api\.github\.com/\. .*DANGER_GITHUB_API_TOKEN or DANGER_GITHUB_BEARER_TOKEN})
       end
     end
 

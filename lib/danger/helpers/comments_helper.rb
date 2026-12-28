@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "kramdown"
 require "danger/helpers/comments_parsing_helper"
 require "danger/helpers/emoji_mapper"
@@ -14,14 +16,14 @@ module Danger
         Kramdown::Document.new(text, input: "GFM", smart_quotes: %w(apos apos quot quot))
       end
 
-      # !@group Extension points
+      # @!group Extension points
       # Produces a markdown link to the file the message points to
       #
       # request_source implementations are invited to override this method with their
       # vendor specific link.
       #
       # @param [Violation or Markdown] message
-      # @param [Bool] Should hide any generated link created
+      # @param [Bool] hide_link Should hide any generated link created
       #
       # @return [String] The Markdown compatible link
       def markdown_link_to_message(message, hide_link)
@@ -30,12 +32,12 @@ module Danger
         "#{message.file}#L#{message.line}"
       end
 
-      # !@group Extension points
+      # @!group Extension points
       # Determine whether two messages are equivalent
       #
       # request_source implementations are invited to override this method.
       # This is mostly here to enable sources to detect when inlines change only in their
-      # commit hash and not in content per-se. since the link is implementation dependant
+      # commit hash and not in content per-se. since the link is implementation dependent
       # so should be the comparison.
       #
       # @param [Violation or Markdown] m1
@@ -45,6 +47,8 @@ module Danger
       def messages_are_equivalent(m1, m2)
         m1 == m2
       end
+
+      # @endgroup
 
       def process_markdown(violation, hide_link = false)
         message = violation.message
