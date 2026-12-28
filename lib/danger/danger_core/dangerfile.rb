@@ -2,6 +2,7 @@
 
 # So much was ripped direct from CocoaPods-Core - thanks!
 
+require "ripper"
 require "danger/danger_core/dangerfile_dsl"
 require "danger/danger_core/standard_error"
 require "danger/danger_core/message_aggregator"
@@ -26,6 +27,10 @@ module Danger
     #         if the Dangerfile was generated programmatically.
     #
     attr_accessor :defined_in_file
+
+    # @!visibility private
+    # Working directory when evaluation of the current Dangerfile started.
+    attr_reader :evaluation_directory
 
     # @return [String] a string useful to represent the Dangerfile in a message
     #         presented to the user.
@@ -72,8 +77,23 @@ module Danger
           end
         end
       end
+
+      host = REQUEST_SOURCE_PLUGIN_HOSTS[method_sym]
+      if host && arguments.empty? && keyword_arguments.empty?
+        raise NameError.new("`#{method_sym}` is only available for #{host}, so it is not defined with `danger dry_run` or on other hosts. Guard its use with `if defined?(#{method_sym})`.", method_sym)
+      end
+
       super
     end
+
+    REQUEST_SOURCE_PLUGIN_HOSTS = {
+      github: "GitHub pull requests",
+      gitlab: "GitLab merge requests",
+      bitbucket_cloud: "Bitbucket Cloud pull requests",
+      bitbucket_server: "Bitbucket Server pull requests",
+      vsts: "Azure DevOps pull requests"
+    }.freeze
+    private_constant :REQUEST_SOURCE_PLUGIN_HOSTS
 
     # cork_board not being set comes from plugins #585
     def initialize(env_manager, cork_board = nil)
@@ -192,19 +212,22 @@ module Danger
         contents.encode!("UTF-8")
       end
 
-      sanitised_contents = contents.tr("“”‘’‛", %(""'''))
+      sanitised_contents = sanitise_smart_quotes(contents)
       if sanitised_contents != contents
+        changed_lines = contents.lines.zip(sanitised_contents.lines).each_with_index.reject { |(line, sanitised_line), _| line == sanitised_line }.map { |_, index| index + 1 }
         contents = sanitised_contents
-        ui.puts "Your #{path.basename} has had smart quotes sanitised. " \
+        ui.puts "Your #{path.basename} has had smart quotes sanitised on #{changed_lines.one? ? 'line' : 'lines'} #{changed_lines.join(', ')}. " \
           "To avoid issues in the future, you should not use " \
           "TextEdit for editing it. If you are not using TextEdit, " \
           "you should turn off smart quotes in your editor of choice.".red
       end
 
-      if contents.include?("puts")
+      if calls_puts?(contents)
         ui.puts "You used `puts` in your Dangerfile. To print out text to GitHub use `message` instead"
       end
 
+      previous_directory = @evaluation_directory
+      @evaluation_directory = Dir.pwd
       self.defined_in_file = path
       instance_eval do
         # rubocop:disable Lint/RescueException
@@ -215,6 +238,8 @@ module Danger
         raise DSLError.new(message, path, e.backtrace, contents)
 
         # rubocop:enable Lint/RescueException
+      ensure
+        @evaluation_directory = previous_directory
       end
     end
 
@@ -314,6 +339,38 @@ module Danger
     end
 
     private
+
+    # Whether the code calls `puts` without a receiver. Comments, strings and
+    # names that only contain the word, such as `inputs`, do not count.
+    def calls_puts?(contents)
+      nodes = [Ripper.sexp(contents)]
+      until nodes.empty?
+        node = nodes.pop
+        next unless node.kind_of?(Array)
+        return true if %i(command fcall vcall).include?(node[0]) && node[1][1] == "puts"
+
+        nodes.concat(node)
+      end
+      false
+    end
+
+    # Replaces smart quotes used as Ruby quotes, keeping the ones inside strings and comments.
+    def sanitise_smart_quotes(contents)
+      tokens = Ripper.lex(contents)
+      # Fall back to replacing everywhere if the tokens do not add up to the source.
+      return contents.tr("“”‘’‛", %(""''')) unless tokens.map { |token| token[2] }.join == contents
+
+      sanitised = tokens.map do |_position, type, token, _state|
+        %i(on_tstring_content on_comment on_embdoc).include?(type) ? token : token.tr("“”‘’‛", %(""'''))
+      end.join
+      return sanitised if sanitised == contents
+
+      # Smart quotes used as delimiters can shift where Ripper thinks a string starts, so string contents are unreliable here: replace everywhere.
+      return contents.tr("“”‘’‛", %(""''')) if tokens.any? { |_position, type, token, _state| type == :on_tstring_content && token.count("“”‘’‛").positive? }
+
+      # Keeping smart quotes as string content can leave the file unparseable (e.g. `“Don't”`), so fall back to replacing everywhere.
+      Ripper.sexp(sanitised).nil? ? contents.tr("“”‘’‛", %(""''')) : sanitised
+    end
 
     def eval_file(contents, path)
       eval(contents, nil, path.to_s) # rubocop:disable Security/Eval

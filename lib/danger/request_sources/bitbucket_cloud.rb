@@ -136,9 +136,14 @@ module Danger
           body = generate_message_group_comment(message_group: message_group,
                                                 danger_id: danger_id,
                                                 template: "bitbucket_server_message_group")
-          @api.post_comment(body,
-                            file: message_group.file,
-                            line: message_group.line)
+          begin
+            @api.post_comment(body,
+                              file: message_group.file,
+                              line: message_group.line)
+          rescue StandardError => e
+            # e.g. a line outside the diff, keep going so the other groups are still posted
+            warn "Could not post an inline comment on #{message_group.file}:#{message_group.line} (#{e.message})"
+          end
         end
       end
 
@@ -160,7 +165,13 @@ module Danger
                                                 template: "bitbucket_server")
           end
 
-          @api.post_comment(body, file: message.file, line: message.line)
+          begin
+            @api.post_comment(body, file: message.file, line: message.line)
+          rescue StandardError => e
+            # e.g. a line outside the diff, keep the violation so it moves into the main comment
+            warn "Could not post an inline comment on #{message.file}:#{message.line} (#{e.message}), adding it to the main comment instead."
+            next false
+          end
 
           true
         end

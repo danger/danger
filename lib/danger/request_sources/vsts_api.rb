@@ -152,9 +152,6 @@ module Danger
       end
 
       def patch(uri, body)
-        puts uri
-        puts body
-
         req = Net::HTTP::Patch.new(uri.request_uri, { "Content-Type" => "application/json", "Authorization" => "Basic #{@token}" })
         req.body = body
 
