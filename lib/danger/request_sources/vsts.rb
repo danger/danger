@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/helpers/comments_helper"
 require "danger/request_sources/vsts_api"
 
@@ -149,7 +151,6 @@ module Danger
 
           next comment_content.include?("generated_by_#{danger_id}")
         end
-        non_danger_threads = pr_threads - danger_threads
 
         warnings = submit_inline_comments_for_kind!(:warning, warnings, danger_threads, previous_violations["warning"], danger_id: danger_id)
         errors = submit_inline_comments_for_kind!(:error, errors, danger_threads, previous_violations["error"], danger_id: danger_id)
@@ -185,7 +186,7 @@ module Danger
         is_markdown_content = kind == :markdown
         emoji = { warning: "warning", error: "no_entry_sign", message: "book" }[kind]
 
-        messages.reject do |m|
+        messages.reject do |m| # rubocop:todo Metrics/BlockLength
           next false unless m.file && m.line
 
           # Once we know we're gonna submit it, we format it

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "pathname"
 require "tempfile"
 
@@ -19,6 +21,25 @@ RSpec.describe Danger::Dangerfile, host: :github do
     expect_any_instance_of(Danger::DangerfileMessagingPlugin).to receive(:message).and_return("")
     dm = testing_dangerfile
     dm.parse Pathname.new(""), dangerfile_code
+  end
+
+  describe "the puts warning" do
+    it "warns when the Dangerfile calls puts" do
+      dm = testing_dangerfile
+      expect(dm.ui).to receive(:puts).with(/You used `puts`/)
+      expect { dm.parse Pathname.new("Dangerfile"), "puts 'debug'" }.to output("debug\n").to_stdout
+    end
+
+    it "does not warn when the word is only part of a name, string or comment" do
+      dm = testing_dangerfile
+      code = <<~DANGERFILE
+        # Do not use puts here
+        inputs = ["puts"]
+        message(inputs.first)
+      DANGERFILE
+      expect(dm.ui).not_to receive(:puts).with(/You used `puts`/)
+      dm.parse Pathname.new("Dangerfile"), code
+    end
   end
 
   it "raises elegantly with bad ruby code inside the Dangerfile" do
@@ -47,6 +68,70 @@ RSpec.describe Danger::Dangerfile, host: :github do
     expect(results[:messages]).to eq(["A message"])
     expect(results[:errors]).to eq(["An error"])
     expect(results[:warnings]).to eq(["A warning"])
+  end
+
+  describe "smart quotes" do
+    it "keeps smart quotes inside strings" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message('Use “quotes” and it’s fine')"
+
+      expect(dm.status_report[:messages]).to eq(["Use “quotes” and it’s fine"])
+      expect(@output.string).not_to include("smart quotes")
+    end
+
+    it "replaces smart quotes that break the syntax and names the lines" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message('OK')\nmessage(“Smart”)\nmessage(‘Quotes’)\n"
+
+      expect(dm.status_report[:messages]).to eq(["OK", "Smart", "Quotes"])
+      expect(@output.string).to include("Your Dangerfile has had smart quotes sanitised on lines 2, 3.")
+    end
+
+    it "replaces smart quotes around a string containing a smart apostrophe and keeps comments" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "# “Comment”\nmessage(“it’s fine”)\n"
+
+      expect(dm.status_report[:messages]).to eq(["it's fine"])
+      expect(@output.string).to include("Your Dangerfile has had smart quotes sanitised on line 2.")
+    end
+  end
+
+  describe "smart quotes around a straight apostrophe" do
+    it "replaces smart quotes around a string containing a straight apostrophe" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message(“Don't do that”)\nwarn(“x”)\n"
+
+      expect(dm.status_report[:messages]).to eq(["Don't do that"])
+      expect(dm.status_report[:warnings]).to eq(["x"])
+    end
+
+    it "replaces smart quotes when straight apostrophes in separate calls make the file parse anyway" do
+      dm = testing_dangerfile
+      dm.parse Pathname.new("Dangerfile"), "message(“it's”)\nwarn(“that's”)\n"
+
+      expect(dm.status_report[:messages]).to eq(["it's"])
+      expect(dm.status_report[:warnings]).to eq(["that's"])
+    end
+  end
+
+  it "explains that a request source plugin is not available" do
+    dm = testing_dangerfile
+
+    # The attr_reader for a plugin is defined on the class once any Dangerfile loads it, so call method_missing directly.
+    expect { dm.method_missing(:vsts) }.to raise_error(NameError, /`vsts` is only available for Azure DevOps pull requests, .*`danger dry_run`.*`if defined\?\(vsts\)`/)
+  end
+
+  it "calls GitLab merge requests by their name" do
+    dm = testing_dangerfile
+
+    expect { dm.method_missing(:gitlab) }.to raise_error(NameError, /`gitlab` is only available for GitLab merge requests, /)
+  end
+
+  it "keeps the default error for other missing methods" do
+    dm = testing_dangerfile
+
+    expect { dm.method_missing(:vsts, "argument") }.to raise_error(NameError) { |e| expect(e.message).not_to include("only available") }
+    expect { dm.method_missing(:unknown_plugin) }.to raise_error(NameError) { |e| expect(e.message).not_to include("only available") }
   end
 
   it "allows failure" do
@@ -235,6 +320,28 @@ RSpec.describe Danger::Dangerfile, host: :github do
         expect(data_hash["pr_json"]).to eq("[Skipped JSON]")
         expect(data_hash["mr_json"]).to eq("[Skipped JSON]")
         expect(data_hash["pr_diff"]).to eq("[Skipped Diff]")
+        expect(data_hash["diff"]).to eq("[Skipped Diff]")
+      end
+
+      it "does not call the methods of other plugins" do
+        class DangerSideEffectPlugin < Danger::Plugin
+          def lint
+            raise "lint was called"
+          end
+        end
+        @dm.refresh_plugins
+
+        data = @dm.method_values_for_plugin_hashes(@dm.external_dsl_attributes).to_h
+
+        expect(data["lint"]).to eq("[Not Called]")
+      end
+
+      it "shows the error class when a method raises" do
+        allow(@dm.env.scm).to receive(:tags).and_raise(ArgumentError)
+
+        data = @dm.method_values_for_plugin_hashes(@dm.external_dsl_attributes).to_h
+
+        expect(data["tags"]).to eq("[ArgumentError]")
       end
     end
   end

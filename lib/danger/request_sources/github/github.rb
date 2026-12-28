@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # rubocop:disable Metrics/ClassLength
 
 require "octokit"
@@ -11,6 +13,8 @@ module Danger
   module RequestSources
     class GitHub < RequestSource
       include Danger::Helpers::CommentsHelper
+
+      DiffLineReference = Struct.new(:file, :line)
 
       attr_accessor :pr_json, :issue_json, :use_local_git, :support_tokenless_auth, :dismiss_out_of_range_messages, :host, :api_url, :verify_ssl
 
@@ -32,9 +36,7 @@ module Danger
         # backwards compatibility. `DANGER_GITHUB_API_BASE_URL` is the new
         # correctly named variable.
         self.api_url = environment.fetch("DANGER_GITHUB_API_HOST") do
-          environment.fetch("DANGER_GITHUB_API_BASE_URL") do
-            "https://api.github.com/".freeze
-          end
+          environment.fetch("DANGER_GITHUB_API_BASE_URL", "https://api.github.com/")
         end
         self.verify_ssl = environment["DANGER_OCTOKIT_VERIFY_SSL"] != "false"
 
@@ -72,6 +74,8 @@ module Danger
             Octokit::Client.new(bearer_token: @bearer_token, auto_paginate: true, api_endpoint: api_url)
           elsif valid_access_token?
             Octokit::Client.new(access_token: @access_token, auto_paginate: true, api_endpoint: api_url)
+          elsif support_tokenless_auth
+            Octokit::Client.new(auto_paginate: true, api_endpoint: api_url)
           end
         end
       end
@@ -118,6 +122,7 @@ module Danger
         base_branch = self.pr_json["base"]["ref"]
         base_commit = self.pr_json["base"]["sha"]
         head_branch = self.pr_json["head"]["ref"]
+        head_ref = head_fetch_ref
         head_commit = self.pr_json["head"]["sha"]
 
         # Next, we want to ensure that we have a version of the current branch at a known location
@@ -126,8 +131,25 @@ module Danger
 
         # OK, so we want to ensure that we have a known head branch, this will always represent
         # the head of the PR ( e.g. the most recent commit that will be merged. )
-        scm.ensure_commitish_exists_on_branch! head_branch, head_commit
+        begin
+          scm.ensure_commitish_exists_on_branch! head_ref, head_commit
+        rescue RuntimeError
+          raise if head_ref == head_branch
+
+          # origin may be the fork itself, e.g. `danger pr` run from a clone of the fork
+          scm.ensure_commitish_exists_on_branch! head_branch, head_commit
+        end
         self.scm.exec "branch #{EnvironmentManager.danger_head_branch} #{head_commit}"
+      end
+
+      # The branch of a pull request from a fork is not on origin, but GitHub keeps the head
+      # of every pull request in the base repository, including those from deleted forks.
+      def head_fetch_ref
+        head_repo = self.pr_json["head"]["repo"]
+        base_repo = self.pr_json["base"]["repo"]
+        return self.pr_json["head"]["ref"] if head_repo && base_repo && head_repo["full_name"] == base_repo["full_name"]
+
+        "refs/pull/#{self.pr_json['number']}/head"
       end
 
       def fetch_details
@@ -198,8 +220,8 @@ module Danger
           delete_old_comments!(danger_id: danger_id)
         end
 
-        # If there are still violations to show
-        if main_violations_sum.any?
+        # If there are still violations to show, or sticky violations to show as resolved
+        if main_violations_sum.any? || previous_violations.any?
           body = generate_comment(**{
             template: "github",
             danger_id: danger_id,
@@ -227,7 +249,7 @@ module Danger
       def submit_pull_request_status!(warnings: [], errors: [], details_url: [], danger_id: "danger")
         status = (errors.count.zero? ? "success" : "failure")
         message = generate_description(warnings: warnings, errors: errors)
-        latest_pr_commit_ref = self.pr_json["head"]["sha"]
+        latest_pr_commit_ref = ci_source.commit_sha || self.pr_json["head"]["sha"]
 
         if latest_pr_commit_ref.empty? || latest_pr_commit_ref.nil?
           raise "Couldn't find a commit to update its status".red
@@ -303,13 +325,10 @@ module Danger
             body = generate_inline_comment_body("white_check_mark", violation, danger_id: danger_id, resolved: true, template: "github")
             client.update_pull_request_comment(ci_source.repo_slug, comment["id"], body)
           else
-            # We remove non-sticky violations that have no replies
-            # Since there's no direct concept of a reply in GH, we simply consider
-            # the existence of non-danger comments in that line as replies
+            # We remove non-sticky violations that have no replies,
+            # which GitHub links to the comment they reply to via `in_reply_to_id`
             replies = non_danger_comments.select do |potential|
-              potential["path"] == comment["path"] &&
-                potential["position"] == comment["position"] &&
-                potential["commit_id"] == comment["commit_id"]
+              potential["in_reply_to_id"] == comment["id"]
             end
 
             client.delete_pull_request_comment(ci_source.repo_slug, comment["id"]) if replies.empty?
@@ -329,13 +348,14 @@ module Danger
         is_markdown_content = kind == :markdown
         emoji = { warning: "warning", error: "no_entry_sign", message: "book" }[kind]
 
-        messages.reject do |m|
+        messages.reject do |m| # rubocop:todo Metrics/BlockLength
           next false unless m.file && m.line
 
           position = find_position_in_diff diff_lines, m, kind
+          start_position = start_position_in_diff(diff_lines, m, kind)
 
           # Keep the change if it's line is not in the diff and not in dismiss mode
-          next dismiss_out_of_range_messages_for(kind) if position.nil?
+          next dismiss_out_of_range_messages_for(kind) if position.nil? || start_position == :out_of_range
 
           # Once we know we're gonna submit it, we format it
           if is_markdown_content
@@ -350,7 +370,7 @@ module Danger
           end
 
           matching_comments = danger_comments.select do |comment_data|
-            if comment_data["path"] == m.file && comment_data["position"] == position
+            if inline_comment_matches?(comment_data, m, position)
               # Parse it to avoid problems with strikethrough
               violation = violations_from_table(comment_data["body"]).first
               if violation
@@ -366,10 +386,7 @@ module Danger
 
           if matching_comments.empty?
             begin
-              # Since Octokit v8, the signature of create_pull_request_comment has been changed.
-              # See https://github.com/danger/danger/issues/1475 for detailed information.
-              client.create_pull_request_comment(ci_source.repo_slug, ci_source.pull_request_id,
-                                                 body, head_ref, m.file, (Octokit::MAJOR >= 8 ? m.line : position))
+              create_inline_comment(body, head_ref, m, position)
             rescue Octokit::UnprocessableEntity => e
               # Show more detail for UnprocessableEntity error
               message = [e, "body: #{body}", "head_ref: #{head_ref}", "filename: #{m.file}", "position: #{position}"].join("\n")
@@ -392,16 +409,76 @@ module Danger
         end
       end
 
+      def start_position_in_diff(diff_lines, message, kind)
+        return nil unless ranged_inline_comment?(message)
+
+        start_message = DiffLineReference.new(message.file, message.start_line)
+        find_position_in_diff(diff_lines, start_message, kind) || :out_of_range
+      end
+
+      def inline_comment_matches?(comment_data, message, position)
+        return false unless comment_data["path"] == message.file
+
+        if ranged_inline_comment?(message)
+          ranged_inline_comment_lines_match?(comment_data, message)
+        else
+          comment_data["position"] == position
+        end
+      end
+
+      def create_inline_comment(body, head_ref, message, position)
+        # Since Octokit v8, the signature of create_pull_request_comment has been changed.
+        # See https://github.com/danger/danger/issues/1475 for detailed information.
+        if ranged_inline_comment?(message) && Octokit::MAJOR >= 8
+          # GitHub ranges are required for multi-line suggestion blocks that
+          # replace an existing added translator comment plus the added string.
+          client.create_pull_request_comment(
+            ci_source.repo_slug,
+            ci_source.pull_request_id,
+            body,
+            head_ref,
+            message.file,
+            message.line,
+            start_line: message.start_line,
+            side: message.side || "RIGHT",
+            start_side: message.start_side || "RIGHT"
+          )
+        else
+          # Octokit v7 only supports diff positions, so ranged metadata is ignored.
+          client.create_pull_request_comment(
+            ci_source.repo_slug,
+            ci_source.pull_request_id,
+            body,
+            head_ref,
+            message.file,
+            (Octokit::MAJOR >= 8 ? message.line : position)
+          )
+        end
+      end
+
+      def ranged_inline_comment?(message)
+        !message.start_line.nil?
+      end
+
+      def ranged_inline_comment_lines_match?(comment_data, message)
+        comment_line = comment_data["line"]
+        comment_start_line = comment_data["start_line"]
+        return false if comment_line.nil? || comment_start_line.nil?
+
+        comment_line.to_i == message.line &&
+          comment_start_line.to_i == message.start_line
+      end
+
       def find_position_in_diff(diff_lines, message, kind)
         range_header_regexp = /@@ -([0-9]+)(,([0-9]+))? \+(?<start>[0-9]+)(,(?<end>[0-9]+))? @@.*/
         file_header_regexp = %r{^diff --git a/.*}
 
-        pattern = "+++ b/" + message.file + "\n"
+        pattern = "+++ b/#{message.file}\n"
         file_start = diff_lines.index(pattern)
 
         # Files containing spaces sometimes have a trailing tab
         if file_start.nil?
-          pattern = "+++ b/" + message.file + "\t\n"
+          pattern = "+++ b/#{message.file}\t\n"
           file_start = diff_lines.index(pattern)
         end
 
@@ -507,7 +584,7 @@ module Danger
           @download_url = contents["download_url"]
         rescue Octokit::ClientError
           # Fallback to github.com
-          ref ||= "master"
+          ref ||= "HEAD"
           @download_url = "https://raw.githubusercontent.com/#{organisation}/#{repository}/#{ref}/#{path}"
         end
       end

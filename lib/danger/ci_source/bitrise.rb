@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # http://devcenter.bitrise.io/docs/available-environment-variables
 require "danger/request_sources/github/github"
 require "danger/request_sources/gitlab"
@@ -49,7 +51,6 @@ module Danger
       self.pull_request_id = env["BITRISE_PULL_REQUEST"]
       self.repo_url = env["GIT_REPOSITORY_URL"]
 
-      matcher_url = self.repo_url
       self.repo_slug = repo_slug_from(self.repo_url)
     end
 

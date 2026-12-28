@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "claide_plugin"
 require "danger/commands/dangerfile/init"
 
@@ -17,7 +19,7 @@ module Danger
 
     def initialize(argv)
       @name = argv.shift_argument
-      prefix = "dangerfile" + "-"
+      prefix = "dangerfile-"
       unless @name.nil? || @name.empty? || @name.start_with?(prefix)
         @name = prefix + @name.dup
       end

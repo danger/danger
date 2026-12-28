@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/request_sources/github/github"
 require "danger/ci_source/circle"
 require "danger/ci_source/travis"
@@ -61,6 +63,44 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
         expect(Octokit::Client).to receive(:new).with(hash_including(:bearer_token))
         Danger::RequestSources::GitHub.new(stub_ci, gh_env).client
+      end
+    end
+  end
+
+  describe "#client" do
+    it "raises without a token when tokenless auth is not supported" do
+      github = Danger::RequestSources::GitHub.new(stub_ci, {})
+
+      expect { github.client }.to raise_error(RuntimeError, /No API token given/)
+    end
+
+    context "with support_tokenless_auth" do
+      it "creates an Octokit client without a token" do
+        github = Danger::RequestSources::GitHub.new(stub_ci, {})
+        github.support_tokenless_auth = true
+
+        client = github.client
+
+        expect(client).to be_a(Octokit::Client)
+        expect(client.access_token).to be_nil
+        expect(client.bearer_token).to be_nil
+        expect(client.auto_paginate).to be(true)
+        expect(client.api_endpoint).to eq("https://api.github.com/")
+      end
+
+      it "uses the configured GitHub API host" do
+        api_endpoint = "https://git.club-mateusa.com/api/v3/"
+        github = Danger::RequestSources::GitHub.new(stub_ci, { "DANGER_GITHUB_API_BASE_URL" => api_endpoint })
+        github.support_tokenless_auth = true
+
+        expect(github.client.api_endpoint).to eq(api_endpoint)
+      end
+
+      it "prefers an access token when one is given" do
+        github = Danger::RequestSources::GitHub.new(stub_ci, { "DANGER_GITHUB_API_TOKEN" => "hi" })
+        github.support_tokenless_auth = true
+
+        expect(github.client.access_token).to eq("hi")
       end
     end
   end
@@ -173,7 +213,7 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
       it "returns a valid fallback URL" do
         url = @g.file_url(repository: "danger", organisation: "teapot", path: "Dangerfile")
-        expect(url).to eq("https://raw.githubusercontent.com/teapot/danger/master/Dangerfile")
+        expect(url).to eq("https://raw.githubusercontent.com/teapot/danger/HEAD/Dangerfile")
       end
     end
 
@@ -268,6 +308,21 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
         @g.pr_json = { "head" => { "sha" => "pr_commit_ref" } }
         @g.submit_pull_request_status!(danger_id: "special_context")
+      end
+
+      it "sets the status on the latest pull request commit when the CI does not report one" do
+        expect(@g.client).to receive(:create_status).with(anything, "pr_commit_ref", any_args).and_return({})
+
+        @g.pr_json = { "head" => { "sha" => "pr_commit_ref" } }
+        @g.submit_pull_request_status!
+      end
+
+      it "sets the status on the commit the CI built, not the latest pull request commit" do
+        @g.ci_source.commit_sha = "built_commit_ref"
+        expect(@g.client).to receive(:create_status).with(anything, "built_commit_ref", any_args).and_return({})
+
+        @g.pr_json = { "head" => { "sha" => "newer_commit_ref" } }
+        @g.submit_pull_request_status!
       end
 
       it "aborts when access to setting the status was denied but there were errors" do
@@ -368,14 +423,32 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.update_pull_request!(warnings: [], errors: [], messages: [], danger_id: "another_danger")
       end
 
-      # it "updates the comment if danger doesnt need to say anything but there are sticky violations" do
-      #   comments = [{ body: "generated_by_danger", id: "12" }]
-      #   allow(@g).to receive(:parse_comment).and_return({ errors: ["an error"] })
-      #   allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+      it "crosses out resolved sticky violations if danger doesn't need to say anything else" do
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
 
-      #   expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", any_args).and_return({})
-      #   @g.update_pull_request!(warnings: [], errors: [], messages: [])
-      # end
+        body = @g.generate_comment(errors: [Danger::Violation.new("An old error", true)], danger_id: "danger")
+        comments = [{ "body" => body, "id" => "12" }]
+        allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+        allow(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id)
+
+        expect(@g.client).not_to receive(:delete_comment).with("artsy/eigen", "12")
+        expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", %r{<del>An old error</del>}).and_return({})
+        @g.update_pull_request!(warnings: [], errors: [], messages: [])
+      end
+
+      it "keeps crossed out sticky violations if they were already resolved and danger doesn't need to say anything else" do
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+        body = @g.generate_comment(previous_violations: { error: [Danger::Violation.new("An old error", true)] }, danger_id: "danger")
+        expect(body).to match(%r{<del>An old error</del>})
+        comments = [{ "body" => body, "id" => "12" }]
+        allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+        allow(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id)
+
+        expect(@g.client).not_to receive(:delete_comment).with("artsy/eigen", "12")
+        expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", %r{<del>An old error</del>}).and_return({})
+        @g.update_pull_request!(warnings: [], errors: [], messages: [])
+      end
     end
 
     describe "#parse_message_from_row" do
@@ -429,6 +502,30 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
           @g.update_pull_request!(warnings: [], errors: [], messages: [v])
           expect(@g.client).to have_received(:create_pull_request_comment).with("artsy/eigen", "800", anything, "561827e46167077b5e53515b4b7349b8ae04610b", "Rakefile", 7)
         end
+
+        it "falls back to diff positions for ranged inline markdown comments" do
+          stub_const("Octokit::MAJOR", 7)
+
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+          allow(@g.client).to receive(:create_pull_request_comment)
+
+          expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_1).and_return({})
+          expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_2).and_return({})
+          expect(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id).and_return({})
+
+          m = Danger::Markdown.new("Sure thing", "Rakefile", 34, start_line: 32, side: "RIGHT", start_side: "RIGHT")
+          @g.update_pull_request!(warnings: [], errors: [], messages: [], markdowns: [m])
+
+          expect(@g.client).to have_received(:create_pull_request_comment).with(
+            "artsy/eigen",
+            "800",
+            anything,
+            "561827e46167077b5e53515b4b7349b8ae04610b",
+            "Rakefile",
+            7
+          )
+        end
       end
 
       context "with Octokit v8" do
@@ -472,6 +569,22 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
         v = Danger::Violation.new("Sure thing", true, "CHANGELOG.md", 4)
         @g.update_pull_request!(warnings: [], errors: [], messages: [v])
+      end
+
+      it "posts mixed string and integer locations inline at the same line" do
+        stub_const("Octokit::MAJOR", 8)
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+        expect(@g.client).to receive(:create_pull_request_comment).with("artsy/eigen", "800", anything, "561827e46167077b5e53515b4b7349b8ae04610b", "CHANGELOG.md", 4).twice
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_1).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_2).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id).and_return({})
+
+        errors = [
+          Danger::Violation.new("First plugin", false, "CHANGELOG.md", "4", type: :error),
+          Danger::Violation.new("Second plugin", false, "CHANGELOG.md", 4, type: :error)
+        ]
+        @g.update_pull_request!(warnings: [], errors: errors, messages: [])
       end
 
       it "correctly handles trailing tabs in diff" do
@@ -548,6 +661,73 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.update_pull_request!(warnings: [], errors: [], messages: [], markdowns: [m])
       end
 
+      it "passes numeric string multiline range options as integers on Octokit v8" do
+        stub_const("Octokit::MAJOR", 8)
+
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+        expect(@g.client).to receive(:create_pull_request_comment).with(
+          "artsy/eigen",
+          "800",
+          anything,
+          "561827e46167077b5e53515b4b7349b8ae04610b",
+          "Rakefile",
+          33,
+          start_line: 32,
+          side: "RIGHT",
+          start_side: "RIGHT"
+        )
+
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_1).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_2).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id).and_return({})
+
+        m = Danger::Markdown.new("Sure thing", "Rakefile", "33", start_line: "32", side: "RIGHT", start_side: "RIGHT")
+        @g.update_pull_request!(warnings: [], errors: [], messages: [], markdowns: [m])
+      end
+
+      it "updates matching ranged inline markdown comments instead of creating duplicates" do
+        stub_const("Octokit::MAJOR", 8)
+
+        m = Danger::Markdown.new("Sure thing", "Rakefile", 33, start_line: 32, side: "RIGHT", start_side: "RIGHT")
+        body = @g.send(:generate_inline_markdown_body, m, danger_id: "danger", template: "github")
+
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return(
+          [
+            { "id" => "12", "body" => body, "path" => "Rakefile", "line" => 33, "start_line" => 32 }
+          ]
+        )
+
+        expect(@g.client).not_to receive(:create_pull_request_comment)
+        expect(@g.client).to receive(:update_pull_request_comment).with("artsy/eigen", "12", body)
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_1).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_2).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id).and_return({})
+
+        @g.update_pull_request!(warnings: [], errors: [], messages: [], markdowns: [m])
+      end
+
+      it "ignores ranged inline markdown comments when the start line is outside the diff and dismiss mode is enabled" do
+        stub_const("Octokit::MAJOR", 8)
+
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+        expect(@g.client).not_to receive(:create_pull_request_comment)
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_1).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", inline_issue_id_2).and_return({})
+        expect(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id).and_return({})
+
+        m = Danger::Markdown.new("Sure thing", "Rakefile", 34, start_line: 27, side: "RIGHT", start_side: "RIGHT")
+        @g.dismiss_out_of_range_messages = {
+          warning: false,
+          error: false,
+          message: false,
+          markdown: true
+        }
+
+        @g.update_pull_request!(warnings: [], errors: [], messages: [], markdowns: [m])
+      end
+
       it "removes inline comments if they are not included" do
         issues = [{ "body" => "'generated_by_another_danger'", "id" => "12" }]
         allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return(issues)
@@ -564,6 +744,64 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
         v = Danger::Violation.new("Sure thing", true, "CHANGELOG.md", 4)
         @g.update_pull_request!(warnings: [], errors: [], messages: [v])
+      end
+
+      describe "stale non-sticky inline comments" do
+        let(:head_sha) { "561827e46167077b5e53515b4b7349b8ae04610b" }
+        let(:stale_violation) { Danger::Violation.new("Stale thing", false, "CHANGELOG.md", 4) }
+        let(:stale_comment) do
+          {
+            "id" => 1001,
+            "body" => @g.generate_inline_comment_body("warning", stale_violation, danger_id: "danger", template: "github"),
+            "path" => "CHANGELOG.md",
+            "position" => 4,
+            "commit_id" => head_sha
+          }
+        end
+
+        before do
+          allow(@g.client).to receive(:delete_comment).and_return({})
+        end
+
+        it "deletes a stale comment without replies" do
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([stale_comment])
+
+          expect(@g.client).to receive(:delete_pull_request_comment).with("artsy/eigen", 1001)
+
+          @g.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "keeps a stale comment that has a reply" do
+          reply = {
+            "id" => 1002,
+            "body" => "I disagree.",
+            "path" => "CHANGELOG.md",
+            "position" => 4,
+            "commit_id" => head_sha,
+            "in_reply_to_id" => 1001
+          }
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([stale_comment, reply])
+
+          expect(@g.client).not_to receive(:delete_pull_request_comment)
+
+          @g.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "deletes a stale comment when a comment on the same line is not a reply to it" do
+          unrelated = {
+            "id" => 1003,
+            "body" => "Unrelated review comment.",
+            "path" => "CHANGELOG.md",
+            "position" => 4,
+            "commit_id" => head_sha
+          }
+          reply_to_unrelated = unrelated.merge("id" => 1004, "body" => "Reply to the unrelated comment.", "in_reply_to_id" => 1003)
+          allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([stale_comment, unrelated, reply_to_unrelated])
+
+          expect(@g.client).to receive(:delete_pull_request_comment).once.with("artsy/eigen", 1001)
+
+          @g.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
       end
 
       it "keeps initial messages order" do
@@ -622,7 +860,62 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.setup_danger_branches
       end
 
-      it "fetches when the branches are not in the local store" do
+      describe "#head_fetch_ref" do
+        before { @g.fetch_details }
+
+        it "is the head branch when the pull request is from the same repository" do
+          expect(@g.head_fetch_ref).to eq("orta-circle_ci2")
+        end
+
+        it "is the pull request ref when the pull request is from a fork" do
+          @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+
+          expect(@g.head_fetch_ref).to eq("refs/pull/800/head")
+        end
+
+        it "is the pull request ref when the fork was deleted" do
+          @g.pr_json["head"]["repo"] = nil
+
+          expect(@g.head_fetch_ref).to eq("refs/pull/800/head")
+        end
+      end
+
+      it "fetches the head of a pull request from a fork from the base repository" do
+        @g.fetch_details
+        @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("false")
+
+        expect(@g.scm).to receive(:exec)
+          .with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}")
+          .and_return("704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:exec).with("branch danger_base 704dc55988c6996f69b6873c2424be7d1de67bbe")
+
+        expect(@g.scm).to receive(:exec)
+          .with("rev-parse --quiet --verify 561827e46167077b5e53515b4b7349b8ae04610b^{commit}")
+          .and_return("", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("fetch --prune origin +refs/pull/800/head:refs/remotes/origin/pull/800/head")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
+      it "falls back to the head branch when origin has no ref for the pull request, e.g. origin is the fork" do
+        @g.fetch_details
+        @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+        allow(@g.scm).to receive(:exec)
+
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("master", "704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!)
+          .with("refs/pull/800/head", "561827e46167077b5e53515b4b7349b8ae04610b").and_raise("Commit 561827e4 doesn't exist.")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("orta-circle_ci2", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
+      it "fetches when the branches are not in the local store of a shallow clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("true")
+
         # not in history
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
@@ -643,6 +936,22 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
           and_return("")
+
+        expect do
+          @g.fetch_details
+          @g.setup_danger_branches
+        end.to raise_error(RuntimeError, /Commit (\w+|\b[0-9a-f]{5,40}\b) doesn't exist/)
+      end
+
+      it "fetches without --depth when the branches are not in the local store of a full clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("false")
+        allow(@g.scm).to receive(:exec).
+          with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
+          and_return("")
+
+        expect(@g.scm).to receive(:exec).with("fetch --prune origin +refs/heads/master:refs/remotes/origin/master").once
+        expect(@g.scm).to receive(:exec).with("fetch").once
+        expect(@g.scm).not_to receive(:exec).with(/--depth/)
 
         expect do
           @g.fetch_details

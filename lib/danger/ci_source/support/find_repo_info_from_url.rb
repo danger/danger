@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/ci_source/support/repo_info"
 
 module Danger
@@ -5,7 +7,7 @@ module Danger
     REGEXP = %r{
       ://[^/]+/
       (([^/]+/){1,2}_git/)?
-      (?<slug>[^/]+(/[^/]+){0,2})
+      (?<slug>[^/]+(/[^/]+)*?)
       (/(pull|pullrequest|merge_requests|pull-requests)/)
       (?<id>\d+)
     }x.freeze
@@ -31,7 +33,9 @@ module Danger
       else
         matched = url.match(REGEXP)
         if matched
-          RepoInfo.new(matched[:slug], matched[:id])
+          # Clean up the slug to remove any trailing dashes or slashes that might be part of the GitLab URL format
+          clean_slug = matched[:slug].gsub(%r{[-/]+$}, "")
+          RepoInfo.new(clean_slug, matched[:id])
         end
       end
     end

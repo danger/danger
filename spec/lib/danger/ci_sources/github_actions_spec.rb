@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/ci_source/github_actions"
 
 RSpec.describe Danger::GitHubActions do
@@ -76,6 +78,12 @@ RSpec.describe Danger::GitHubActions do
     describe "repo url" do
       it "get out a repo url" do
         expect(source.repo_url).to eq "https://github.com/Codertocat/Hello-World.git"
+      end
+    end
+
+    describe "commit sha" do
+      it "uses the pull request head, not the merge commit" do
+        expect(source.commit_sha).to eq "34c5c7793cb3b279e22454cb6750c80560547b3a"
       end
     end
 

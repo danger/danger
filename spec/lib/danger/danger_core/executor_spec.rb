@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/danger_core/executor"
 
 # If you cannot find a method, please check spec/support/ci_helper.rb.
@@ -187,24 +189,24 @@ RSpec.describe Danger::Executor, use: :ci_helper do
         FileUtils.cp "#{project_root}/spec/fixtures/github/Dangerfile", dir
         `git init -b master`
         `git add .`
-        `git commit -m "first commit"`
+        `git commit --no-gpg-sign -m "first commit"`
         `git remote add origin git@github.com:SwiftWeekly/swiftweekly.github.io.git`
 
         # Create 2016-09-15-issue-38.md
         `git checkout -b jp-issue-38 --quiet`
         IO.write("_drafts/2016-09-15-issue-38.md", "init 2016-09-15-issue-38.md")
         `git add _drafts/2016-09-15-issue-38.md`
-        `git commit -m "flesh out issue 38 based on suggestions from #75, #79"`
+        `git commit --no-gpg-sign -m "flesh out issue 38 based on suggestions from #75, #79"`
 
         # Update 2016-09-15-issue-38.md
         IO.write("_drafts/2016-09-15-issue-38.md", "update 2016-09-15-issue-38.md")
         `git add _drafts/2016-09-15-issue-38.md`
-        `git commit -m "address first round of review feedback"`
+        `git commit --no-gpg-sign -m "address first round of review feedback"`
 
         # Move 2016-09-15-issue-38.md from _drafts/ to _posts/
         `git mv _drafts/2016-09-15-issue-38.md _posts/2016-09-15-issue-38.md`
         `git add .`
-        `git commit -m "move issue 38 to _posts"`
+        `git commit --no-gpg-sign -m "move issue 38 to _posts"`
 
         shas = `git log --oneline`.scan(/\b[0-9a-f]{5,40}\b/)
         head_sha = shas.first
@@ -214,23 +216,14 @@ RSpec.describe Danger::Executor, use: :ci_helper do
       [head_sha, base_sha]
     end
 
-    def pretend_we_are_in_the_travis
-      approval = ENV["HAS_JOSH_K_SEAL_OF_APPROVAL"]
-      pr = ENV["TRAVIS_PULL_REQUEST"]
-      slug = ENV["TRAVIS_REPO_SLUG"]
-      api_token = ENV["DANGER_GITHUB_API_TOKEN"]
-
-      ENV["HAS_JOSH_K_SEAL_OF_APPROVAL"] = "true"
-      ENV["TRAVIS_PULL_REQUEST"] = "42"
-      ENV["TRAVIS_REPO_SLUG"] = "danger/danger"
-      ENV["DANGER_GITHUB_API_TOKEN"] = "1234567890" * 4 # octokit token is of size 40
-
-      yield
-    ensure
-      ENV["HAS_JOSH_K_SEAL_OF_APPROVAL"] = approval
-      ENV["TRAVIS_PULL_REQUEST"] = pr
-      ENV["TRAVIS_REPO_SLUG"] = slug
-      api_token = api_token
+    # Only Travis variables, so that the CI running the specs, such as a GitHub Actions push build, isn't detected instead.
+    def travis_pull_request_env
+      {
+        "HAS_JOSH_K_SEAL_OF_APPROVAL" => "true",
+        "TRAVIS_PULL_REQUEST" => "42",
+        "TRAVIS_REPO_SLUG" => "danger/danger",
+        "DANGER_GITHUB_API_TOKEN" => "1234567890" * 4 # octokit token is of size 40
+      }
     end
 
     def to_json(raw)
@@ -266,9 +259,7 @@ RSpec.describe Danger::Executor, use: :ci_helper do
           allow(fake_client).to receive(:delete_comment) { true }
           allow(fake_client).to receive(:create_status) { true }
 
-          pretend_we_are_in_the_travis do
-            Danger::Executor.new(ENV).run(dangerfile_path: "Dangerfile")
-          end
+          Danger::Executor.new(travis_pull_request_env).run(dangerfile_path: "Dangerfile")
         end
       end
     end

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "danger/plugin_support/plugin"
 
 module Danger
@@ -140,6 +142,14 @@ module Danger
       @gitlab.mr_changes.changes
     end
 
+    # @!group MR Commits
+    # The array of commits in this MR, across all pages of the GitLab API response
+    # @return [Array<Gitlab::ObjectifiedHash>]
+    #
+    def mr_commits
+      @gitlab.mr_commits
+    end
+
     # @!group MR Closes issues
     # The array of issues that this MR closes
     # @return [Array<Gitlab::ObjectifiedHash>]
@@ -242,7 +252,7 @@ module Danger
 
       return paths.first if paths.count < 2
 
-      paths.first(paths.count - 1).join(", ") + " & " + paths.last
+      "#{paths.first(paths.count - 1).join(', ')} & #{paths.last}"
     end
 
     # @!group Gitlab Misc

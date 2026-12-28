@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "spec_helper"
 require "danger/ci_source/local_git_repo"
 require "ostruct"
@@ -8,21 +10,21 @@ RSpec.describe Danger::LocalGitRepo do
       Dir.chdir dir do
         `git init -b master`
         `git remote add origin https://github.com/danger/danger.git`
-        File.open(dir + "/file1", "w") {}
+        File.open("#{dir}/file1", "w") {}
         `git add .`
-        `git commit -m "adding file1"`
+        `git commit --no-gpg-sign -m "adding file1"`
         `git checkout -b new-branch --quiet`
-        File.open(dir + "/file2", "w") {}
+        File.open("#{dir}/file2", "w") {}
         `git add .`
-        `git commit -m "adding file2"`
+        `git commit --no-gpg-sign -m "adding file2"`
         `git checkout master --quiet`
 
         if merge_pr
-          `git merge new-branch --no-ff -m "Merge pull request #1234 from new-branch"`
+          `git merge new-branch --no-ff --no-gpg-sign -m "Merge pull request #1234 from new-branch"`
         end
 
         if squash_and_merge_pr
-          `git merge new-branch --no-ff -m "New branch (#1234)"`
+          `git merge new-branch --no-ff --no-gpg-sign -m "New branch (#1234)"`
         end
 
         yield
@@ -71,7 +73,7 @@ RSpec.describe Danger::LocalGitRepo do
       it "returns the git logs correctly" do
         run_in_repo do
           result = source(valid_env)
-          expect(result.run_git("log --oneline -1000000".freeze).split("\n")).to match_array [
+          expect(result.run_git("log --oneline -1000000").split("\n")).to match_array [
             /#{git_sha_regex} Merge pull request #1234 from new-branch/,
             /#{git_sha_regex} adding file2/,
             /#{git_sha_regex} adding file1/
@@ -88,11 +90,11 @@ RSpec.describe Danger::LocalGitRepo do
           run_in_repo do
             File.open("file3", "w") {}
             `git add .`
-            `git commit -m "#{invalid_encoded_string}"`
+            `git commit --no-gpg-sign -m "#{invalid_encoded_string}"`
 
             result = source(valid_env)
             logs = nil
-            expect { logs = result.run_git("log --oneline -1000000".freeze) }.to_not raise_error
+            expect { logs = result.run_git("log --oneline -1000000") }.to_not raise_error
             expect(logs.split("\n")).to match_array [
               /#{git_sha_regex} testing a non UTF-8 string/,
               /#{git_sha_regex} Merge pull request #1234 from new-branch/,
@@ -150,9 +152,28 @@ RSpec.describe Danger::LocalGitRepo do
           expect { source(valid_env) }.to \
             raise_error(
               RuntimeError,
-              /danger cannot find your git remote, please set a remote. And the repository must host on GitHub.com or GitHub Enterprise./
+              /please set a remote on GitHub\. For GitHub Enterprise, set DANGER_GITHUB_HOST/
             )
         end
+      end
+
+      it "tells a GitLab remote to pass the merge request URL" do
+        run_in_repo do
+          `git remote set-url origin git@gitlab.com:tyrell/danger.git`
+
+          expect { source(valid_env) }.to \
+            raise_error(RuntimeError, /For GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps, pass the pull request URL to `danger pr`, or the merge request URL to `danger mr`/)
+        end
+      end
+
+      it "reports an unparsable pull request URL instead of asking for one" do
+        expect { source(valid_env.merge("LOCAL_GIT_PR_URL" => "https://example.com/nothing")) }.to \
+          raise_error(RuntimeError, %r{cannot find a repository and pull request number in `https://example\.com/nothing`})
+      end
+
+      it "uses the merge request URL when the pull request URL is empty" do
+        expect { source(valid_env.merge("LOCAL_GIT_PR_URL" => "", "LOCAL_GIT_MR_URL" => "https://example.com/nothing")) }.to \
+          raise_error(RuntimeError, %r{cannot find a repository and pull request number in `https://example\.com/nothing`})
       end
 
       context "enterprise github repos" do
@@ -173,7 +194,7 @@ RSpec.describe Danger::LocalGitRepo do
             expect { source(valid_env.merge!("DANGER_GITHUB_HOST" => "git.robot.com")) }.to \
               raise_error(
                 RuntimeError,
-                /danger cannot find your git remote, please set a remote. And the repository must host on GitHub.com or GitHub Enterprise./
+                /please set a remote on GitHub\. For GitHub Enterprise, set DANGER_GITHUB_HOST/
               )
           end
         end
@@ -186,9 +207,9 @@ RSpec.describe Danger::LocalGitRepo do
         `git checkout -b new-branch2 --quiet`
         File.open("file3", "w") {}
         `git add .`
-        `git commit -m "adding file2"`
+        `git commit --no-gpg-sign -m "adding file2"`
         `git checkout master --quiet`
-        `git merge new-branch2 --no-ff -m "Merge pull request #1235 from new-branch"`
+        `git merge new-branch2 --no-ff --no-gpg-sign -m "Merge pull request #1235 from new-branch"`
       end
 
       it "handles finding the resulting PR" do

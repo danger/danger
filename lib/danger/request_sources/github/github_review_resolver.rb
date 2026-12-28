@@ -1,4 +1,4 @@
-require "danger/request_sources/github/github_review"
+# frozen_string_literal: true
 
 module Danger
   module RequestSources

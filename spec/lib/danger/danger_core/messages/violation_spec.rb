@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require_relative "./shared_examples"
 require "danger/danger_core/messages/violation"
 require "danger/danger_core/messages/markdown"
@@ -27,6 +29,12 @@ RSpec.describe Danger::Violation do
 
     it "defaults type to :warning" do
       expect(subject.type).to be :warning
+    end
+
+    it "does not turn a nonnumeric line into line zero" do
+      violation = described_class.new("hello world", true, "file.rb", "unknown")
+
+      expect(violation.line).to eq("unknown")
     end
 
     context "when type is an invalid value" do
