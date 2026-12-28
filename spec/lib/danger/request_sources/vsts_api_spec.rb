@@ -54,10 +54,32 @@ RSpec.describe Danger::RequestSources::VSTSAPI, host: :vsts do
       expect(a_request(:patch, url).with(body: { content: "Hello" }.to_json)).to have_been_made
     end
 
-    it "aborts with the HTTP status when Azure DevOps returns an error" do
-      stub_request(:patch, url).to_return(status: 403, body: "{}")
-      expect { api.update_comment(7, 8, "Hello") }.to raise_error(SystemExit).
-        and output(/Error updating comment on VSTS: 403/).to_stderr
+    it "raises an error with the URL, HTTP status and body when Azure DevOps returns an error" do
+      stub_request(:patch, url).to_return(status: 403, body: '{"message":"Forbidden."}')
+      expect { api.update_comment(7, 8, "Hello") }.to \
+        raise_error(RuntimeError, %r{Error updating .*threads/7/comments/8\?api-version=3\.0 on Azure DevOps: 403 .*Forbidden})
+    end
+  end
+
+  describe "posting comments" do
+    let(:url) { "https://example.visualstudio.com/example/_apis/git/repositories/danger/pullRequests/1/threads?api-version=3.0" }
+    let(:api) { described_class.new("danger", 1, stub_env) }
+
+    it "posts a comment" do
+      stub_request(:post, url).to_return(status: 200, body: "{}")
+      api.post_comment("Hello")
+      expect(a_request(:post, url)).to have_been_made
+    end
+
+    it "raises an error with the URL, HTTP status and body when Azure DevOps rejects a comment" do
+      stub_request(:post, url).to_return(status: 403, body: '{"message":"Forbidden."}')
+      expect { api.post_comment("Hello") }.to \
+        raise_error(RuntimeError, %r{Error posting to .*pullRequests/1/threads\?api-version=3\.0 on Azure DevOps: 403 .*Forbidden})
+    end
+
+    it "raises an error when Azure DevOps rejects an inline comment" do
+      stub_request(:post, url).to_return(status: 400, body: '{"message":"Bad line."}')
+      expect { api.post_inline_comment("Hello", "/a.rb", 1) }.to raise_error(RuntimeError, /on Azure DevOps: 400 .*Bad line/)
     end
   end
 end

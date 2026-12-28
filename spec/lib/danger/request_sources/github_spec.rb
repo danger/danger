@@ -913,6 +913,19 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.setup_danger_branches
       end
 
+      it "falls back to the pull request ref when the head branch was deleted" do
+        @g.fetch_details
+        allow(@g.scm).to receive(:exec)
+
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("master", "704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!)
+          .with("orta-circle_ci2", "561827e46167077b5e53515b4b7349b8ae04610b").and_raise("Commit 561827e4 doesn't exist.")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("refs/pull/800/head", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
       it "fetches when the branches are not in the local store of a shallow clone" do
         allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("true")
 
