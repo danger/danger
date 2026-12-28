@@ -46,5 +46,15 @@ RSpec.describe Danger::Screwdriver do
       expect(source.pull_request_id).to eq("42")
       expect(source.repo_url).to eq("git@github.com:danger/danger.git")
     end
+
+    it "keeps .git inside the repository name" do
+      valid_env["SCM_URL"] = "git@github.com:danger/danger.github.io.git#branch"
+      expect(source.repo_slug).to eq("danger/danger.github.io")
+    end
+
+    it "keeps the repository name when the URL has no .git suffix" do
+      valid_env["SCM_URL"] = "git@github.com:danger/danger.github.io#branch"
+      expect(source.repo_slug).to eq("danger/danger.github.io")
+    end
   end
 end
