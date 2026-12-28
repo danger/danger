@@ -7,7 +7,7 @@ RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
   before do
     stub_merge_request(
       "merge_request_1_response",
-      "k0nserv%2Fdanger-test",
+      "1342007",
       1
     )
   end
@@ -38,7 +38,7 @@ RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
     before do
       stub_merge_request_changes(
         "merge_request_1_changes_response",
-        "k0nserv\%2Fdanger-test",
+        "1342007",
         1
       )
     end
@@ -55,7 +55,7 @@ RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
     before do
       stub_merge_request_changes(
         "merge_request_1_changes_response",
-        "k0nserv\%2Fdanger-test",
+        "1342007",
         1
       )
     end
@@ -73,7 +73,7 @@ RSpec.describe Danger::DangerfileGitLabPlugin, host: :gitlab do
     before do
       stub_merge_request_commits(
         "merge_request_1_commits_response",
-        "k0nserv\%2Fdanger-test",
+        "1342007",
         1
       )
     end

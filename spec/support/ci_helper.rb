@@ -95,8 +95,10 @@ module Danger
       def with_gitlabci_setup_and_is_a_merge_request
         system_env = {
           "GITLAB_CI" => "true",
+          "CI_PROJECT_ID" => "1342007",
           "CI_PROJECT_PATH" => "danger/danger",
           "CI_MERGE_REQUEST_IID" => "42",
+          "CI_MERGE_REQUEST_PROJECT_ID" => "1342007",
           "CI_MERGE_REQUEST_PROJECT_PATH" => "danger/danger"
         }
 
@@ -106,6 +108,7 @@ module Danger
       def with_gitlabci_setup_and_is_not_a_merge_request
         system_env = {
           "GITLAB_CI" => "true",
+          "CI_PROJECT_ID" => "1342007",
           "CI_PROJECT_PATH" => "danger/danger"
         }
 

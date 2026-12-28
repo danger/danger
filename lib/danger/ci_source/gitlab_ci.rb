@@ -36,11 +36,9 @@ module Danger
     end
 
     def self.validates_as_pr?(env)
-      exists = [
-        "GITLAB_CI", "CI_PROJECT_PATH"
-      ].all? { |x| env[x] }
+      exists = env["GITLAB_CI"] && (env["CI_PROJECT_ID"] || env["CI_PROJECT_PATH"])
 
-      exists && determine_pull_or_merge_request_id(env).to_i > 0
+      !!exists && determine_pull_or_merge_request_id(env).to_i > 0
     end
 
     def self.determine_pull_or_merge_request_id(env)
@@ -48,7 +46,7 @@ module Danger
       return env["CI_EXTERNAL_PULL_REQUEST_IID"] if env["CI_EXTERNAL_PULL_REQUEST_IID"]
       return 0 unless env["CI_COMMIT_SHA"]
 
-      project_path = env["CI_MERGE_REQUEST_PROJECT_PATH"] || env["CI_PROJECT_PATH"]
+      project = project_id_or_path(env)
       base_commit = env["CI_COMMIT_SHA"]
       client = RequestSources::GitLab.new(nil, env).client
 
@@ -56,7 +54,7 @@ module Danger
       if client_version >= Gem::Version.new("10.7")
         # Use the 'list merge requests associated with a commit' API, for speed
         # (GET /projects/:id/repository/commits/:sha/merge_requests) available for GitLab >= 10.7
-        merge_request = client.commit_merge_requests(project_path, base_commit, state: :opened).first
+        merge_request = client.commit_merge_requests(project, base_commit, state: :opened).first
         if client_version >= Gem::Version.new("13.8")
           # Gitlab 13.8.0 started returning merge requests for merge commits and squashed commits
           # By checking for merge_request.state, we can ensure danger only comments on MRs which are open
@@ -64,7 +62,7 @@ module Danger
           return 0 unless merge_request.state == "opened"
         end
       else
-        merge_requests = client.merge_requests(project_path, state: :opened)
+        merge_requests = client.merge_requests(project, state: :opened)
         merge_request = merge_requests.auto_paginate.find do |mr|
           mr.sha == base_commit
         end
@@ -75,9 +73,18 @@ module Danger
     def self.slug_from(env)
       if env["DANGER_PROJECT_REPO_URL"]
         env["DANGER_PROJECT_REPO_URL"].split("/").last(2).join("/")
+      elsif env["CI_EXTERNAL_PULL_REQUEST_IID"]
+        # The pull request is on GitHub, which doesn't know the GitLab project ID
+        env["CI_PROJECT_PATH"]
       else
-        env["CI_MERGE_REQUEST_PROJECT_PATH"] || env["CI_PROJECT_PATH"]
+        project_id_or_path(env)
       end
+    end
+
+    # The GitLab API accepts both, but a path with an encoded slash can return a 404 on self-hosted instances
+    def self.project_id_or_path(env)
+      env["CI_MERGE_REQUEST_PROJECT_ID"] || env["CI_MERGE_REQUEST_PROJECT_PATH"] ||
+        env["CI_PROJECT_ID"] || env["CI_PROJECT_PATH"]
     end
 
     def initialize(env)
