@@ -130,12 +130,12 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
     before do
       stub_merge_request(
         "merge_request_1_response",
-        "k0nserv%2Fdanger-test",
+        "1342007",
         1
       )
       @comments_stub = stub_merge_request_comments(
         "merge_request_1_comments_response",
-        "k0nserv%2Fdanger-test",
+        "1342007",
         1
       )
     end
@@ -176,7 +176,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
       it "returns the merge request commits" do
         commits_stub = stub_merge_request_commits(
           "merge_request_1_commits_response",
-          "k0nserv%2Fdanger-test",
+          "1342007",
           1
         )
 
@@ -186,7 +186,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
       end
 
       it "returns commits from every page" do
-        url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/commits"
+        url = "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/commits"
         next_url = "#{url}?page=2"
         json_headers = { "Content-Type" => "application/json" }
         WebMock.stub_request(:get, url).to_return(
@@ -242,7 +242,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         @version_stub = stub_version("11.7.0")
         stub_merge_request_discussions(
           "merge_request_1_discussions_empty_response",
-          "k0nserv%2Fdanger-test",
+          "1342007",
           1
         )
       end
@@ -264,7 +264,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           messages: violations_factory(["Test message"]),
           template: "gitlab"
         )
-        stub_request(:post, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes").with(
+        stub_request(:post, "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/notes").with(
           body: "body=#{ERB::Util.url_encode(body)}",
           headers: expected_headers
         ).to_return(status: 200, body: "", headers: {})
@@ -288,7 +288,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
             messages: [],
             template: "gitlab"
           )
-          discussion = stub_request(:post, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions").with(
+          discussion = stub_request(:post, "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/discussions").with(
             body: { body: body },
             headers: expected_headers
           ).to_return(status: 200, body: "", headers: {})
@@ -304,7 +304,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
 
             @comments_stub = stub_merge_request_comments(
               "merge_request_1_comments_existing_danger_comment_response",
-              "k0nserv%2Fdanger-test",
+              "1342007",
               1
             )
           end
@@ -322,7 +322,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
               },
               template: "gitlab"
             )
-            stub_request(:put, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes/13471894").with(
+            stub_request(:put, "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/notes/13471894").with(
               body: {
                 body: body
               },
@@ -343,7 +343,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
               messages: violations_factory(["Test message"]),
               template: "gitlab"
             )
-            stub_request(:post, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes").with(
+            stub_request(:post, "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/notes").with(
               body: {
                 body: body
               },
@@ -364,13 +364,13 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
 
             @comments_stub = stub_merge_request_comments(
               "merge_request_1_comments_no_stickies_response",
-              "k0nserv%2Fdanger-test",
+              "1342007",
               1
             )
           end
 
           it "removes the previous danger comment if there are no new messages" do
-            stub_request(:delete, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes/13471894").with(
+            stub_request(:delete, "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/notes/13471894").with(
               headers: expected_headers
             )
 
@@ -394,8 +394,8 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
             env["DANGER_GITLAB_USE_THREADS"] = "true"
           end
 
-          let(:discussions_url) { "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions" }
-          let(:notes_url) { "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes" }
+          let(:discussions_url) { "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/discussions" }
+          let(:notes_url) { "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/notes" }
 
           it "creates the main comment as a thread instead of a note" do
             body = subject.generate_comment(
@@ -419,7 +419,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
             before do
               stub_merge_request_discussions(
                 "merge_request_1_discussions_thread_response",
-                "k0nserv%2Fdanger-test",
+                "1342007",
                 1
               )
             end
@@ -472,7 +472,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "adds new comments inline" do
           stub_merge_request_changes(
             "merge_request_1_changes_response",
-            "k0nserv\%2Fdanger-test",
+            "1342007",
             1
           )
 
@@ -488,7 +488,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "ignore new comments inline when out of range" do
           stub_merge_request_changes(
             "merge_request_1_changes_response",
-            "k0nserv\%2Fdanger-test",
+            "1342007",
             1
           )
 
@@ -505,10 +505,10 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "ignore new markdown inline when out of range, allow other kind" do
           stub_merge_request_changes(
             "merge_request_1_changes_response",
-            "k0nserv\%2Fdanger-test",
+            "1342007",
             1
           )
-          stub_request(:post, "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/notes").
+          stub_request(:post, "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/notes").
             with(body: { "body" => "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"true\">Dangerfile#L14Sure thing</td>\n    </tr>\n  </tbody>\n</table>\n\n<p align=\"right\" data-meta=\"generated_by_danger\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>\n" },
                  headers: { "Accept" => "application/json", "Accept-Encoding" => "gzip;q=1.0,deflate;q=0.6,identity;q=0.3", "Content-Type" => "application/x-www-form-urlencoded", "Private-Token" => "a86e56d46ac78b", "User-Agent" => "Gitlab Ruby Gem 4.16.1" }).
             to_return(status: 200, body: "", headers: {})
@@ -532,19 +532,19 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "edits existing inline comment instead of creating a new one if file/line matches" do
           stub_merge_request_discussions(
             "merge_request_1_discussions_response",
-            "k0nserv%2Fdanger-test",
+            "1342007",
             1
           )
           stub_merge_request_changes(
             "merge_request_1_changes_response",
-            "k0nserv\%2Fdanger-test",
+            "1342007",
             1
           )
 
           v = Danger::Violation.new("Updated danger comment", true, "a", 1)
           body = subject.generate_inline_comment_body("warning", subject.process_markdown(v, true), danger_id: "danger", template: "gitlab")
 
-          expect(subject.client).to receive(:update_merge_request_discussion_note).with("k0nserv/danger-test", 1, "f5fd1ab23556baa6683b4b3b36ec4455f8b500f4", 141_485_123, body: body)
+          expect(subject.client).to receive(:update_merge_request_discussion_note).with("1342007", 1, "f5fd1ab23556baa6683b4b3b36ec4455f8b500f4", 141_485_123, body: body)
           allow(subject.client).to receive(:update_merge_request_discussion_note)
           allow(subject.client).to receive(:delete_merge_request_comment)
           # The global comment crosses out its resolved sticky error.
@@ -558,7 +558,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "deletes non-sticky comments if no violations are present" do
           stub_merge_request_discussions(
             "merge_request_1_discussions_response",
-            "k0nserv%2Fdanger-test",
+            "1342007",
             1
           )
 
@@ -566,7 +566,7 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           allow(subject.client).to receive(:edit_merge_request_note)
 
           # Inline comment
-          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+          expect(subject.client).to receive(:delete_merge_request_comment).with("1342007", 1, 141_485_123)
 
           subject.update_pull_request!(warnings: [], errors: [], messages: [])
         end
@@ -576,14 +576,14 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           raw_response = File.read("spec/fixtures/gitlab_api/merge_request_1_discussions_response.json")
           active_response = raw_response.sub("<del>Test error</del>", "Test error")
           expect(active_response).not_to include("<del>")
-          discussions_url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions"
+          discussions_url = "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/discussions"
           WebMock.stub_request(:get, discussions_url).with(headers: expected_headers).to_return(active_response)
 
           # Inline comment
-          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
-          expect(subject.client).not_to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 13_471_894)
+          expect(subject.client).to receive(:delete_merge_request_comment).with("1342007", 1, 141_485_123)
+          expect(subject.client).not_to receive(:delete_merge_request_comment).with("1342007", 1, 13_471_894)
 
-          expect(subject.client).to receive(:edit_merge_request_note).with("k0nserv/danger-test", 1, 13_471_894, %r{<del>Test error</del>})
+          expect(subject.client).to receive(:edit_merge_request_note).with("1342007", 1, 13_471_894, %r{<del>Test error</del>})
 
           subject.update_pull_request!(warnings: [], errors: [], messages: [])
         end
@@ -591,15 +591,15 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "keeps crossed out sticky violations if they were already resolved and no violations are present" do
           stub_merge_request_discussions(
             "merge_request_1_discussions_response",
-            "k0nserv%2Fdanger-test",
+            "1342007",
             1
           )
 
           # Inline comment
-          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
-          expect(subject.client).not_to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 13_471_894)
+          expect(subject.client).to receive(:delete_merge_request_comment).with("1342007", 1, 141_485_123)
+          expect(subject.client).not_to receive(:delete_merge_request_comment).with("1342007", 1, 13_471_894)
 
-          expect(subject.client).to receive(:edit_merge_request_note).with("k0nserv/danger-test", 1, 13_471_894, %r{<del>Test error</del>})
+          expect(subject.client).to receive(:edit_merge_request_note).with("1342007", 1, 13_471_894, %r{<del>Test error</del>})
 
           subject.update_pull_request!(warnings: [], errors: [], messages: [])
         end
@@ -607,13 +607,13 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "deletes inline comments if those are no longer relevant" do
           stub_merge_request_discussions(
             "merge_request_1_discussions_response",
-            "k0nserv%2Fdanger-test",
+            "1342007",
             1
           )
 
           expect(subject.client).to receive(:edit_merge_request_note)
           allow(subject.client).to receive(:update_merge_request_discussion_note)
-          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+          expect(subject.client).to receive(:delete_merge_request_comment).with("1342007", 1, 141_485_123)
 
           v = Danger::Violation.new("Test error", true)
           subject.update_pull_request!(warnings: [], errors: [v], messages: [])
@@ -622,12 +622,12 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "skips inline comments for files that are not part of the diff" do
           stub_merge_request_discussions(
             "merge_request_1_discussions_response",
-            "k0nserv%2Fdanger-test",
+            "1342007",
             1
           )
           stub_merge_request_changes(
             "merge_request_1_changes_response",
-            "k0nserv\%2Fdanger-test",
+            "1342007",
             1
           )
 
@@ -645,16 +645,16 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
         it "doesn't crash if an inline comment fails to publish" do
           stub_merge_request_discussions(
             "merge_request_1_discussions_empty_response",
-            "k0nserv%2Fdanger-test",
+            "1342007",
             1
           )
           stub_merge_request_changes(
             "merge_request_1_changes_response",
-            "k0nserv\%2Fdanger-test",
+            "1342007",
             1
           )
 
-          url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions"
+          url = "https://gitlab.com/api/v4/projects/1342007/merge_requests/1/discussions"
           WebMock.stub_request(:post, url).to_return(status: [400, "Note {:line_code=>[\"can't be blank\", \"must be a valid line code\"]}"])
 
           v = Danger::Violation.new("Some error", true, "a", 1)
