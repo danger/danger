@@ -79,6 +79,16 @@ RSpec.describe Danger::Appcircle do
       expect(source.repo_slug).to eq("artsy/ios/artsy.github.io")
     end
 
+    it "keeps a trailing \"git\" that is part of the repo name in an https url", host: :github do
+      valid_env["AC_GIT_URL"] = "https://github.com/jesseduffield/lazygit"
+      expect(source.repo_slug).to eq("jesseduffield/lazygit")
+    end
+
+    it "keeps a trailing \"git\" that is part of the repo name in an ssh url", host: :github do
+      valid_env["AC_GIT_URL"] = "ssh://git@github.company.io/artsy/ios/go-git"
+      expect(source.repo_slug).to eq("artsy/ios/go-git")
+    end
+
     it "sets the repo_slug from a repo without scheme", host: :github do
       valid_env["AC_GIT_URL"] = "github.com/artsy/ios/artsy.github.io.git"
       expect(source.repo_slug).to eq("artsy/ios/artsy.github.io")
