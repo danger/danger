@@ -213,7 +213,7 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
 
       it "returns a valid fallback URL" do
         url = @g.file_url(repository: "danger", organisation: "teapot", path: "Dangerfile")
-        expect(url).to eq("https://raw.githubusercontent.com/teapot/danger/master/Dangerfile")
+        expect(url).to eq("https://raw.githubusercontent.com/teapot/danger/HEAD/Dangerfile")
       end
     end
 
@@ -423,14 +423,32 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.update_pull_request!(warnings: [], errors: [], messages: [], danger_id: "another_danger")
       end
 
-      # it "updates the comment if danger doesnt need to say anything but there are sticky violations" do
-      #   comments = [{ body: "generated_by_danger", id: "12" }]
-      #   allow(@g).to receive(:parse_comment).and_return({ errors: ["an error"] })
-      #   allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+      it "crosses out resolved sticky violations if danger doesn't need to say anything else" do
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
 
-      #   expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", any_args).and_return({})
-      #   @g.update_pull_request!(warnings: [], errors: [], messages: [])
-      # end
+        body = @g.generate_comment(errors: [Danger::Violation.new("An old error", true)], danger_id: "danger")
+        comments = [{ "body" => body, "id" => "12" }]
+        allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+        allow(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id)
+
+        expect(@g.client).not_to receive(:delete_comment).with("artsy/eigen", "12")
+        expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", %r{<del>An old error</del>}).and_return({})
+        @g.update_pull_request!(warnings: [], errors: [], messages: [])
+      end
+
+      it "keeps crossed out sticky violations if they were already resolved and danger doesn't need to say anything else" do
+        allow(@g.client).to receive(:pull_request_comments).with("artsy/eigen", "800").and_return([])
+
+        body = @g.generate_comment(previous_violations: { error: [Danger::Violation.new("An old error", true)] }, danger_id: "danger")
+        expect(body).to match(%r{<del>An old error</del>})
+        comments = [{ "body" => body, "id" => "12" }]
+        allow(@g.client).to receive(:issue_comments).with("artsy/eigen", "800").and_return(comments)
+        allow(@g.client).to receive(:delete_comment).with("artsy/eigen", main_issue_id)
+
+        expect(@g.client).not_to receive(:delete_comment).with("artsy/eigen", "12")
+        expect(@g.client).to receive(:update_comment).with("artsy/eigen", "12", %r{<del>An old error</del>}).and_return({})
+        @g.update_pull_request!(warnings: [], errors: [], messages: [])
+      end
     end
 
     describe "#parse_message_from_row" do
@@ -842,7 +860,62 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         @g.setup_danger_branches
       end
 
-      it "fetches when the branches are not in the local store" do
+      describe "#head_fetch_ref" do
+        before { @g.fetch_details }
+
+        it "is the head branch when the pull request is from the same repository" do
+          expect(@g.head_fetch_ref).to eq("orta-circle_ci2")
+        end
+
+        it "is the pull request ref when the pull request is from a fork" do
+          @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+
+          expect(@g.head_fetch_ref).to eq("refs/pull/800/head")
+        end
+
+        it "is the pull request ref when the fork was deleted" do
+          @g.pr_json["head"]["repo"] = nil
+
+          expect(@g.head_fetch_ref).to eq("refs/pull/800/head")
+        end
+      end
+
+      it "fetches the head of a pull request from a fork from the base repository" do
+        @g.fetch_details
+        @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("false")
+
+        expect(@g.scm).to receive(:exec)
+          .with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}")
+          .and_return("704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:exec).with("branch danger_base 704dc55988c6996f69b6873c2424be7d1de67bbe")
+
+        expect(@g.scm).to receive(:exec)
+          .with("rev-parse --quiet --verify 561827e46167077b5e53515b4b7349b8ae04610b^{commit}")
+          .and_return("", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("fetch --prune origin +refs/pull/800/head:refs/remotes/origin/pull/800/head")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
+      it "falls back to the head branch when origin has no ref for the pull request, e.g. origin is the fork" do
+        @g.fetch_details
+        @g.pr_json["head"]["repo"]["full_name"] = "orta/eigen"
+        allow(@g.scm).to receive(:exec)
+
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("master", "704dc55988c6996f69b6873c2424be7d1de67bbe")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!)
+          .with("refs/pull/800/head", "561827e46167077b5e53515b4b7349b8ae04610b").and_raise("Commit 561827e4 doesn't exist.")
+        expect(@g.scm).to receive(:ensure_commitish_exists_on_branch!).with("orta-circle_ci2", "561827e46167077b5e53515b4b7349b8ae04610b")
+        expect(@g.scm).to receive(:exec).with("branch danger_head 561827e46167077b5e53515b4b7349b8ae04610b")
+
+        @g.setup_danger_branches
+      end
+
+      it "fetches when the branches are not in the local store of a shallow clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("true")
+
         # not in history
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
@@ -863,6 +936,22 @@ RSpec.describe Danger::RequestSources::GitHub, host: :github do
         expect(@g.scm).to receive(:exec).
           with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
           and_return("")
+
+        expect do
+          @g.fetch_details
+          @g.setup_danger_branches
+        end.to raise_error(RuntimeError, /Commit (\w+|\b[0-9a-f]{5,40}\b) doesn't exist/)
+      end
+
+      it "fetches without --depth when the branches are not in the local store of a full clone" do
+        allow(@g.scm).to receive(:exec).with("rev-parse --is-shallow-repository").and_return("false")
+        allow(@g.scm).to receive(:exec).
+          with("rev-parse --quiet --verify 704dc55988c6996f69b6873c2424be7d1de67bbe^{commit}").
+          and_return("")
+
+        expect(@g.scm).to receive(:exec).with("fetch --prune origin +refs/heads/master:refs/remotes/origin/master").once
+        expect(@g.scm).to receive(:exec).with("fetch").once
+        expect(@g.scm).not_to receive(:exec).with(/--depth/)
 
         expect do
           @g.fetch_details

@@ -122,6 +122,7 @@ module Danger
         base_branch = self.pr_json["base"]["ref"]
         base_commit = self.pr_json["base"]["sha"]
         head_branch = self.pr_json["head"]["ref"]
+        head_ref = head_fetch_ref
         head_commit = self.pr_json["head"]["sha"]
 
         # Next, we want to ensure that we have a version of the current branch at a known location
@@ -130,8 +131,25 @@ module Danger
 
         # OK, so we want to ensure that we have a known head branch, this will always represent
         # the head of the PR ( e.g. the most recent commit that will be merged. )
-        scm.ensure_commitish_exists_on_branch! head_branch, head_commit
+        begin
+          scm.ensure_commitish_exists_on_branch! head_ref, head_commit
+        rescue RuntimeError
+          raise if head_ref == head_branch
+
+          # origin may be the fork itself, e.g. `danger pr` run from a clone of the fork
+          scm.ensure_commitish_exists_on_branch! head_branch, head_commit
+        end
         self.scm.exec "branch #{EnvironmentManager.danger_head_branch} #{head_commit}"
+      end
+
+      # The branch of a pull request from a fork is not on origin, but GitHub keeps the head
+      # of every pull request in the base repository, including those from deleted forks.
+      def head_fetch_ref
+        head_repo = self.pr_json["head"]["repo"]
+        base_repo = self.pr_json["base"]["repo"]
+        return self.pr_json["head"]["ref"] if head_repo && base_repo && head_repo["full_name"] == base_repo["full_name"]
+
+        "refs/pull/#{self.pr_json['number']}/head"
       end
 
       def fetch_details
@@ -202,8 +220,8 @@ module Danger
           delete_old_comments!(danger_id: danger_id)
         end
 
-        # If there are still violations to show
-        if main_violations_sum.any?
+        # If there are still violations to show, or sticky violations to show as resolved
+        if main_violations_sum.any? || previous_violations.any?
           body = generate_comment(**{
             template: "github",
             danger_id: danger_id,
@@ -566,7 +584,7 @@ module Danger
           @download_url = contents["download_url"]
         rescue Octokit::ClientError
           # Fallback to github.com
-          ref ||= "master"
+          ref ||= "HEAD"
           @download_url = "https://raw.githubusercontent.com/#{organisation}/#{repository}/#{ref}/#{path}"
         end
       end

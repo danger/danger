@@ -547,6 +547,8 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
           expect(subject.client).to receive(:update_merge_request_discussion_note).with("k0nserv/danger-test", 1, "f5fd1ab23556baa6683b4b3b36ec4455f8b500f4", 141_485_123, body: body)
           allow(subject.client).to receive(:update_merge_request_discussion_note)
           allow(subject.client).to receive(:delete_merge_request_comment)
+          # The global comment crosses out its resolved sticky error.
+          allow(subject.client).to receive(:edit_merge_request_note)
 
           subject.fetch_details
 
@@ -565,6 +567,39 @@ RSpec.describe Danger::RequestSources::GitLab, host: :gitlab do
 
           # Inline comment
           expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+
+          subject.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "crosses out resolved sticky violations if no violations are present" do
+          # The fixture's main comment has "Test error" already crossed out, make it an active sticky violation.
+          raw_response = File.read("spec/fixtures/gitlab_api/merge_request_1_discussions_response.json")
+          active_response = raw_response.sub("<del>Test error</del>", "Test error")
+          expect(active_response).not_to include("<del>")
+          discussions_url = "https://gitlab.com/api/v4/projects/k0nserv%2Fdanger-test/merge_requests/1/discussions"
+          WebMock.stub_request(:get, discussions_url).with(headers: expected_headers).to_return(active_response)
+
+          # Inline comment
+          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+          expect(subject.client).not_to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 13_471_894)
+
+          expect(subject.client).to receive(:edit_merge_request_note).with("k0nserv/danger-test", 1, 13_471_894, %r{<del>Test error</del>})
+
+          subject.update_pull_request!(warnings: [], errors: [], messages: [])
+        end
+
+        it "keeps crossed out sticky violations if they were already resolved and no violations are present" do
+          stub_merge_request_discussions(
+            "merge_request_1_discussions_response",
+            "k0nserv%2Fdanger-test",
+            1
+          )
+
+          # Inline comment
+          expect(subject.client).to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 141_485_123)
+          expect(subject.client).not_to receive(:delete_merge_request_comment).with("k0nserv/danger-test", 1, 13_471_894)
+
+          expect(subject.client).to receive(:edit_merge_request_note).with("k0nserv/danger-test", 1, 13_471_894, %r{<del>Test error</del>})
 
           subject.update_pull_request!(warnings: [], errors: [], messages: [])
         end

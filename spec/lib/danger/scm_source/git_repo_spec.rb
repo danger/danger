@@ -307,5 +307,132 @@ RSpec.describe Danger::GitRepo, host: :github do
         end
       end
     end
+
+    it "returns readable names for files with non-ASCII characters and spaces" do
+      Dir.mktmpdir do |dir|
+        Dir.chdir dir do
+          `git init -b master`
+          `git remote add origin git@github.com:danger/danger.git`
+
+          File.write("文件.md", "hi")
+          File.write("a b.md", "bye")
+          `git add .`
+          `git commit --no-gpg-sign -m "Add files"`
+          `git checkout -b rename_files --quiet`
+
+          File.rename("文件.md", "résumé.md")
+          File.rename("a b.md", "c d.md")
+          `git add -A .`
+          `git commit --no-gpg-sign -m "Rename files"`
+
+          @dm = testing_dangerfile
+          @dm.env.scm.diff_for_folder(dir, from: "master", to: "rename_files")
+
+          expect(@dm.git.renamed_files).to contain_exactly(
+            { before: "文件.md", after: "résumé.md" },
+            { before: "a b.md", after: "c d.md" }
+          )
+        end
+      end
+    end
+
+    [true, false].each do |quote_path|
+      it "returns readable names for files with quotes when core.quotePath is #{quote_path}" do
+        skip "Windows does not allow quotes in file names" if Gem.win_platform?
+
+        Dir.mktmpdir do |dir|
+          Dir.chdir dir do
+            `git init -b master`
+            `git remote add origin git@github.com:danger/danger.git`
+            `git config core.quotePath #{quote_path}`
+
+            File.write("a \"b\".md", "hi")
+            File.write("文 \"b\".md", "bye")
+            `git add .`
+            `git commit --no-gpg-sign -m "Add files"`
+            `git checkout -b rename_files --quiet`
+
+            File.rename("a \"b\".md", "c d.md")
+            File.rename("文 \"b\".md", "é \"d\".md")
+            `git add -A .`
+            `git commit --no-gpg-sign -m "Rename files"`
+
+            @dm = testing_dangerfile
+            @dm.env.scm.diff_for_folder(dir, from: "master", to: "rename_files")
+
+            expect(@dm.git.renamed_files).to contain_exactly(
+              { before: "a \"b\".md", after: "c d.md" },
+              { before: "文 \"b\".md", after: "é \"d\".md" }
+            )
+          end
+        end
+      end
+    end
+  end
+
+  describe "#ensure_commitish_exists_on_branch!" do
+    def git(dir, command)
+      require "open3"
+      output, status = Open3.capture2e("git", "-C", dir, *command.split(" "))
+      raise "git #{command} failed: #{output}" unless status.success?
+
+      output.strip
+    end
+
+    def commit(dir, message)
+      File.write(File.join(dir, "file"), message)
+      git(dir, "add file")
+      git(dir, "-c user.name=Danger -c user.email=danger@example.com commit --no-gpg-sign -q -m #{message}")
+      git(dir, "rev-parse HEAD")
+    end
+
+    # An origin with a feature branch of 30 commits, cloned with the given options, then one more commit on origin.
+    def with_cloned_repo(clone_options)
+      Dir.mktmpdir do |tmp|
+        origin = File.join(tmp, "origin")
+        clone = File.join(tmp, "clone")
+        Dir.mkdir(origin)
+        git(origin, "init -q -b feature")
+        30.times { |i| commit(origin, "commit-#{i}") }
+        git(tmp, "clone -q #{clone_options} file://#{origin} #{clone}".squeeze(" "))
+        new_commit = commit(origin, "new")
+
+        repo = described_class.new
+        repo.folder = clone
+        yield repo, clone, new_commit
+      end
+    end
+
+    it "keeps a full clone complete" do
+      with_cloned_repo("") do |repo, clone, new_commit|
+        repo.ensure_commitish_exists_on_branch!("feature", new_commit)
+
+        expect(git(clone, "cat-file -t #{new_commit}")).to eq("commit")
+        expect(git(clone, "rev-parse --is-shallow-repository")).to eq("false")
+        expect(git(clone, "rev-list --count #{new_commit}")).to eq("31")
+      end
+    end
+
+    it "fetches a commit that is only in a pull request ref" do
+      with_cloned_repo("") do |repo, clone, new_commit|
+        origin = File.join(File.dirname(clone), "origin")
+        git(origin, "update-ref refs/pull/1/head #{new_commit}")
+        git(origin, "reset -q --hard HEAD~1")
+
+        repo.ensure_commitish_exists_on_branch!("refs/pull/1/head", new_commit)
+
+        expect(git(clone, "rev-parse refs/remotes/origin/pull/1/head")).to eq(new_commit)
+      end
+    end
+
+    it "deepens a shallow clone" do
+      with_cloned_repo("--depth 1") do |repo, clone, new_commit|
+        repo.ensure_commitish_exists_on_branch!("feature", new_commit)
+
+        expect(git(clone, "cat-file -t #{new_commit}")).to eq("commit")
+        expect(git(clone, "rev-parse --is-shallow-repository")).to eq("true")
+        expect(git(clone, "rev-list --count #{new_commit}")).to eq("20")
+      end
+    end
   end
 end

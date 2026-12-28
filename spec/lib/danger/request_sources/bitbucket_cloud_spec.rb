@@ -101,6 +101,22 @@ RSpec.describe Danger::RequestSources::BitbucketCloud, host: :bitbucket_cloud do
     end
   end
 
+  describe "#update_pull_request!" do
+    let(:uri) { "https://api.bitbucket.org/2.0/repositories/ios/fancyapp/pullrequests/2080/comments" }
+    before { allow(bs).to receive(:delete_old_comments) }
+
+    it "adds an inline comment that Bitbucket Cloud rejects to the main comment" do
+      stub_request(:post, uri).with(body: hash_including(inline: anything)).to_return(status: 400, body: "line is outside of the diff")
+      stub_request(:post, uri).with { |request| !JSON.parse(request.body).key?("inline") }.to_return(status: 200, body: "")
+
+      expect do
+        bs.update_pull_request!(warnings: [Danger::Violation.new("Rejected inline warning", false, "a.rb", 1)])
+      end.to output(/Could not post an inline comment on a.rb:1/).to_stderr
+
+      expect(a_request(:post, uri).with { |request| JSON.parse(request.body).dig("content", "raw").to_s.include?("Rejected inline warning") && !JSON.parse(request.body).key?("inline") }).to have_been_made
+    end
+  end
+
   describe "#update_pr_by_line!" do
     subject do
       bs.update_pr_by_line!(message_groups: message_groups,
@@ -126,6 +142,22 @@ RSpec.describe Danger::RequestSources::BitbucketCloud, host: :bitbucket_cloud do
         subject
         expect(a_request(:post, uri)
                .with(body: { content: { raw: /All green/ } })).to have_been_made
+      end
+    end
+
+    context "when Bitbucket Cloud rejects an inline comment" do
+      let(:message_groups) do
+        [Danger::MessageGroup.new(file: "a.rb", line: 1), Danger::MessageGroup.new(file: "b.rb", line: 2)]
+      end
+      before do
+        message_groups.first << Danger::Violation.new("First problem", false, "a.rb", 1, type: :error)
+        message_groups.last << Danger::Violation.new("Second problem", false, "b.rb", 2, type: :error)
+        stub_request(:post, uri).with(body: hash_including(inline: hash_including(path: "a.rb"))).to_return(status: 400, body: "line is outside of the diff")
+      end
+
+      it "warns and still posts the remaining groups" do
+        expect { subject }.to output(/Could not post an inline comment on a.rb:1/).to_stderr
+        expect(a_request(:post, uri).with { |r| JSON.parse(r.body).dig("inline", "path") == "b.rb" }).to have_been_made
       end
     end
 

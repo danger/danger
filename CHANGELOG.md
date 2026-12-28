@@ -12,11 +12,23 @@
 
 <!-- Your comment below here -->
 * Keep dots in Bitbucket Server repository slugs when parsing pull request URLs, so `projects/PROJ/repos/my.repo` resolves to `PROJ/my.repo` - [@basil-k-aji-dev](https://github.com/basil-k-aji-dev) [#1602](https://github.com/danger/danger/pull/1602)
+* Return readable names from `git.renamed_files` for files with non-ASCII characters or quotes in their names, instead of escaped ones like `"\346\226\207.md"` - [@DaniilPak](https://github.com/DaniilPak) [#1604](https://github.com/danger/danger/pull/1604)
+* Only warn about `puts` when the Dangerfile calls it, not when the word appears in a name, string or comment - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1600](https://github.com/danger/danger/pull/1600)
 * Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)
 * Post the main GitLab merge request comment as a resolvable thread with `DANGER_GITLAB_USE_THREADS=true` - [@till0xff](https://github.com/till0xff) [#1574](https://github.com/danger/danger/pull/1574)
 * Document how to allow Danger report comments on stacked pull requests that target branches other than the default - [@dblock](https://github.com/dblock) [#1599](https://github.com/danger/danger/pull/1599)
 * Raise an error with the HTTP status when Azure DevOps returns an error while fetching pull request data, instead of crashing with `NoMethodError` - [@dblock](https://github.com/dblock) [#1577](https://github.com/danger/danger/pull/1577)
 * Explain which token variables to check when `danger pr` cannot find a GitHub pull request, instead of failing with a raw 404 - [@dblock](https://github.com/dblock) [#1580](https://github.com/danger/danger/pull/1580)
+* List GitHub, GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps in the errors of `danger pr`, `danger mr` and `danger local`, which said only GitHub was supported, and stop suggesting `DANGER_GITHUB_HOST` for other hosts - [@dblock](https://github.com/dblock) [#1583](https://github.com/danger/danger/pull/1583)
+* Cross out resolved sticky violations on GitHub and GitLab when nothing else is reported, which left the comment unchanged. The comment stays, with the violations crossed out, after everything is fixed - [@dblock](https://github.com/dblock) [#1589](https://github.com/danger/danger/pull/1589)
+* Raise an error with the HTTP status when Bitbucket Cloud fails to issue an OAuth access token or to post or delete a comment, raise when Bitbucket Server fails to post or delete a comment (except when the comment is gone or has replies), and stop printing the request when updating an Azure DevOps comment - [@dblock](https://github.com/dblock) [#1594](https://github.com/danger/danger/pull/1594)
+* Fetch the head of GitHub pull requests from forks from `refs/pull/<number>/head`, which Danger could not find on origin - [@dblock](https://github.com/dblock) [#1588](https://github.com/danger/danger/pull/1588)
+* Fetch missing commits without `--depth` in full clones, which Danger made shallow - [@dblock](https://github.com/dblock) [#1587](https://github.com/danger/danger/pull/1587)
+* Keep GitHub comments within the 65,536 character limit by sharing one length budget between all tables and markdowns, omitting markdowns that do not fit - [@dblock](https://github.com/dblock) [#1586](https://github.com/danger/danger/pull/1586)
+* Add `markdown_link` and `html_link` to the `bitbucket_cloud` plugin, which its examples used but it did not define - [@dblock](https://github.com/dblock) [#1585](https://github.com/danger/danger/pull/1585)
+* Keep smart quotes inside Dangerfile strings and comments, replacing only the ones used as Ruby quotes, and name the changed lines in the warning - [@dblock](https://github.com/dblock) [#1584](https://github.com/danger/danger/pull/1584)
+* Download `import_dangerfile(github: ...)` from GitHub when Danger runs on GitLab or another host, instead of fetching an HTML page from that host - [@dblock](https://github.com/dblock) [#1582](https://github.com/danger/danger/pull/1582)
+* Explain that `github`, `gitlab` and the other host plugins are not available with `danger dry_run` or on other hosts, instead of raising a generic undefined method error - [@dblock](https://github.com/dblock) [#1581](https://github.com/danger/danger/pull/1581)
 * Run git with an English locale even when `LC_ALL` or `LANGUAGE` is set, fixing a crash reading the `origin` URL on non-English systems - [@dblock](https://github.com/dblock) [#1579](https://github.com/danger/danger/pull/1579)
 * With `--verbose`, no longer call the methods of third-party plugins (which could run actions such as linting) or render `git.diff` while printing Dangerfile info, and show an error class instead of aborting when a method raises - [@dblock](https://github.com/dblock) [#1578](https://github.com/danger/danger/pull/1578)
 * Support arbitrarily nested GitLab subgroups when parsing a merge request URL, instead of crashing `danger mr` with a `nil` id - [@ARAYN7011](https://github.com/ARAYN7011) [#1569](https://github.com/danger/danger/issues/1569)
@@ -31,6 +43,7 @@
 * Default `danger init` to GitHub Actions without a personal access token when no CI is detected in a GitHub repository, including support for pull requests from forks - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
 * Detect existing CI in `danger init`, preserve existing configuration, and support non-Ruby projects with a tooling Gemfile - [@dblock](https://github.com/dblock) [#1558](https://github.com/danger/danger/pull/1558)
 * Fix inline-comment crashes when plugins mix string and integer line numbers for the same file - [@dblock](https://github.com/dblock) [#1566](https://github.com/danger/danger/pull/1566)
+* Resolve local `path:` imports next to the importing Dangerfile first, including inside gems, then in the working directory - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1601](https://github.com/danger/danger/pull/1601)
 <!-- Your comment above here -->
 
 ## 9.6.2
