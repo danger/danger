@@ -11,6 +11,7 @@
 ## master
 
 <!-- Your comment below here -->
+* Keep dots in Bitbucket Server repository slugs when parsing pull request URLs, so `projects/PROJ/repos/my.repo` resolves to `PROJ/my.repo` - [@basil-k-aji-dev](https://github.com/basil-k-aji-dev) [#1602](https://github.com/danger/danger/pull/1602)
 * Return readable names from `git.renamed_files` for files with non-ASCII characters or quotes in their names, instead of escaped ones like `"\346\226\207.md"` - [@DaniilPak](https://github.com/DaniilPak) [#1604](https://github.com/danger/danger/pull/1604)
 * Only warn about `puts` when the Dangerfile calls it, not when the word appears in a name, string or comment - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1600](https://github.com/danger/danger/pull/1600)
 * Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)

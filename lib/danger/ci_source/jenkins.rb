@@ -93,7 +93,7 @@ module Danger
     end
 
     def self.slug_bitbucket(repo_url)
-      repo_matches = repo_url.match(%r{(?:[/:])projects/([^/.]+)/repos/([^/.]+)})
+      repo_matches = repo_url.match(%r{(?:[/:])projects/([^/.]+)/repos/([^/]+)})
       return "#{repo_matches[1]}/#{repo_matches[2]}" if repo_matches
     end
 

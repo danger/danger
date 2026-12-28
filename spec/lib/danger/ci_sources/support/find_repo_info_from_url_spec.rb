@@ -159,6 +159,15 @@ RSpec.describe Danger::FindRepoInfoFromURL do
         id: "1946"
       )
     end
+
+    it "works with a dot in the repository slug" do
+      result = described_class.new("https://example.com/bitbucket/projects/Test/repos/test.repo/pull-requests/1946").call
+
+      expect(result).to have_attributes(
+        slug: "Test/test.repo",
+        id: "1946"
+      )
+    end
   end
 
   context "Azure Pipelines" do
