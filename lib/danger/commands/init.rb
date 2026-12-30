@@ -235,7 +235,7 @@ module Danger
       git = GitRepo.new
 
       author_repo_regexp = %r{(?:[/:])([^/]+/[^/]+)(?:.git)?$}
-      last_git_regexp = /.git$/
+      last_git_regexp = /\.git$/
 
       matches = git.origins.match(author_repo_regexp)
 
