@@ -201,6 +201,16 @@ RSpec.describe Danger::Init do
       end
     end
 
+    context "with a repo name ending in git and no .git suffix" do
+      it "keeps the full repo name" do
+        url = "git@github.com:jesseduffield/lazygit"
+
+        allow_any_instance_of(Danger::GitRepo).to receive(:origins).and_return(url)
+
+        expect(command.current_repo_slug).to eq "jesseduffield/lazygit"
+      end
+    end
+
     context "with other url" do
       it "returns [Your/Repo]" do
         url = "http://example.com"
