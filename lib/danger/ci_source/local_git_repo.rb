@@ -75,8 +75,17 @@ module Danger
         "Pass the URL of a pull request or merge request on GitHub, GitLab, Bitbucket Cloud, Bitbucket Server or Azure DevOps."
       else
         "danger cannot find your git remote, please set a remote on GitHub. " \
-        "For GitHub Enterprise, set DANGER_GITHUB_HOST to the remote's host. " \
+        "#{github_host_hint(env['DANGER_GITHUB_HOST'])} " \
         "For GitLab, Bitbucket Cloud, Bitbucket Server and Azure DevOps, pass the pull request URL to `danger pr`, or the merge request URL to `danger mr` for GitLab."
+      end
+    end
+
+    def github_host_hint(host)
+      if host && !host.empty?
+        "DANGER_GITHUB_HOST is `#{host}`, but no `origin` remote matches it. " \
+        "For GitHub Enterprise, set it to the remote's host. For github.com, unset it."
+      else
+        "For GitHub Enterprise, set DANGER_GITHUB_HOST to the remote's host."
       end
     end
 

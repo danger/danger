@@ -143,12 +143,9 @@ module Danger
           http.request(req)
         end
 
-        # show error to the user when VSTS returned an error
-        case res
-        when Net::HTTPClientError, Net::HTTPServerError
-          # HTTP 4xx - 5xx
-          abort "\nError posting comment to VSTS: #{res.code} (#{res.message})\n\n"
-        end
+        raise "Error posting to #{uri} on Azure DevOps: #{res.code} (#{res.message}) - #{res.body}" unless res.kind_of?(Net::HTTPSuccess)
+
+        res
       end
 
       def patch(uri, body)
@@ -159,12 +156,9 @@ module Danger
           http.request(req)
         end
 
-        # show error to the user when VSTS returned an error
-        case res
-        when Net::HTTPClientError, Net::HTTPServerError
-          # HTTP 4xx - 5xx
-          abort "\nError updating comment on VSTS: #{res.code} (#{res.message})\n\n"
-        end
+        raise "Error updating #{uri} on Azure DevOps: #{res.code} (#{res.message}) - #{res.body}" unless res.kind_of?(Net::HTTPSuccess)
+
+        res
       end
     end
   end

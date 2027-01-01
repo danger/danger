@@ -134,10 +134,10 @@ module Danger
         begin
           scm.ensure_commitish_exists_on_branch! head_ref, head_commit
         rescue RuntimeError
-          raise if head_ref == head_branch
-
-          # origin may be the fork itself, e.g. `danger pr` run from a clone of the fork
-          scm.ensure_commitish_exists_on_branch! head_branch, head_commit
+          # origin may be the fork itself, e.g. `danger pr` run from a clone of the fork,
+          # or the head branch may have been deleted after the pull request was merged
+          fallback_ref = head_ref == head_branch ? pull_request_ref : head_branch
+          scm.ensure_commitish_exists_on_branch! fallback_ref, head_commit
         end
         self.scm.exec "branch #{EnvironmentManager.danger_head_branch} #{head_commit}"
       end
@@ -149,6 +149,10 @@ module Danger
         base_repo = self.pr_json["base"]["repo"]
         return self.pr_json["head"]["ref"] if head_repo && base_repo && head_repo["full_name"] == base_repo["full_name"]
 
+        pull_request_ref
+      end
+
+      def pull_request_ref
         "refs/pull/#{self.pr_json['number']}/head"
       end
 

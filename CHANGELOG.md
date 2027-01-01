@@ -12,6 +12,9 @@
 
 <!-- Your comment below here -->
 * Keep the full repo name on Bitrise and Appcircle, and in the links that `danger init` prints, when it ends in "git" and the repository URL has no `.git` suffix, such as `https://github.com/jesseduffield/lazygit`, which Danger cut to `jesseduffield/laz` - [@akhandagrwl-29](https://github.com/akhandagrwl-29) [#1609](https://github.com/danger/danger/pull/1609)
+* Raise an error with the URL, HTTP status and body when Azure DevOps fails to post or update a comment, instead of exiting - [@dblock](https://github.com/dblock) [#1608](https://github.com/danger/danger/pull/1608)
+* Fetch the head of a GitHub pull request from `refs/pull/<number>/head` when its branch was deleted, fixing `danger pr` on squash-merged pull requests - [@dblock](https://github.com/dblock) [#1608](https://github.com/danger/danger/pull/1608)
+* Show the value of `DANGER_GITHUB_HOST` in the `danger local` error when no `origin` remote matches it - [@dblock](https://github.com/dblock) [#1608](https://github.com/danger/danger/pull/1608)
 * Return readable names from `git.renamed_files` for files with non-ASCII characters or quotes in their names, instead of escaped ones like `"\346\226\207.md"` - [@DaniilPak](https://github.com/DaniilPak) [#1604](https://github.com/danger/danger/pull/1604)
 * Only warn about `puts` when the Dangerfile calls it, not when the word appears in a name, string or comment - [@Tips4tripsapp](https://github.com/Tips4tripsapp) [#1600](https://github.com/danger/danger/pull/1600)
 * Raise a clear error with the HTTP status and body when a Bitbucket Server request fails, instead of crashing with `undefined method '[]' for nil` in `danger pr` - [@ARAYN7011](https://github.com/ARAYN7011) [#1426](https://github.com/danger/danger/issues/1426)

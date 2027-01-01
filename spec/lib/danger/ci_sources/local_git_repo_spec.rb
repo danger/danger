@@ -176,6 +176,15 @@ RSpec.describe Danger::LocalGitRepo do
           raise_error(RuntimeError, %r{cannot find a repository and pull request number in `https://example\.com/nothing`})
       end
 
+      it "tells a github.com remote to unset a DANGER_GITHUB_HOST left over from another project" do
+        run_in_repo do
+          `git remote set-url origin git@github.com:orta/danger.git`
+
+          expect { source(valid_env.merge("DANGER_GITHUB_HOST" => "git.evilcorp.com")) }.to \
+            raise_error(RuntimeError, /DANGER_GITHUB_HOST is `git\.evilcorp\.com`.* For github\.com, unset it/)
+        end
+      end
+
       context "enterprise github repos" do
         it "does set a repo slug if provided with a github enterprise host" do
           run_in_repo do
@@ -194,7 +203,7 @@ RSpec.describe Danger::LocalGitRepo do
             expect { source(valid_env.merge!("DANGER_GITHUB_HOST" => "git.robot.com")) }.to \
               raise_error(
                 RuntimeError,
-                /please set a remote on GitHub\. For GitHub Enterprise, set DANGER_GITHUB_HOST/
+                /DANGER_GITHUB_HOST is `git\.robot\.com`, but no `origin` remote matches it/
               )
           end
         end
